@@ -1,0 +1,7 @@
+# Secrets: never commit these. mobile/.env.example lists the variable names without values.
+.env
+.env.*
+!.env.example
+server/.env
+server/node_modules
+node_modules
