@@ -105,7 +105,8 @@ function RootLayoutNav() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: fontFor('600') } }}>
+      {/* On iOS 26 and later headers are see-through by default and pages start underneath them, so the title would cover the content. */}
+      <Stack screenOptions={{ headerTransparent: false, headerStyle: { backgroundColor: C.screen }, headerShadowVisible: false, headerTitleStyle: { fontFamily: fontFor('600') } }}>
         {/* First-time users: setup is a real page of its own; the Home tabs do not exist until it is finished. */}
         <Stack.Protected guard={!!session && !onboarded}>
           <Stack.Screen name="onboarding" options={{ title: "Welcome to miji", headerBackVisible: false, gestureEnabled: false }} />
