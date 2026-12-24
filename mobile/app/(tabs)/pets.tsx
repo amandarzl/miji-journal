@@ -60,7 +60,7 @@ function PetProfile({ pet }: { pet: Pet }) {
   );
 
   const confirmDelete = () =>
-    Alert.alert(`Delete ${pet.name}’s profile?`, `This permanently deletes ${pet.name}’s profile, care entries, appointments and room. It can’t be undone. Your coins and the decor you bought stay.`, [
+    Alert.alert(`Delete ${pet.name}’s profile?`, `This permanently deletes ${pet.name}’s profile, care entries, appointments, coins and room decor. It can’t be undone.`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete profile",
@@ -176,7 +176,7 @@ function PetProfile({ pet }: { pet: Pet }) {
         <IconTile icon="room" bg={C.coin} ink={C.coinInk} size={48} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.mint }}>{pet.name}’s room</Text>
-          <Text style={{ marginTop: 2, fontWeight: "600", color: "#fff" }}>Decorate with your coins</Text>
+          <Text style={{ marginTop: 2, fontWeight: "600", color: "#fff" }}>Decorate with {pet.name}’s coins</Text>
         </View>
         <Icon name="next" size={20} color="#fff" />
       </Pressable>

@@ -1,28 +1,28 @@
-// PLACEHOLDERS FOR THE ARTWORK. Nothing here is drawn on screen until you fill it in.
-// Leave a value null / empty and that piece is simply not shown.
+// YOUR OWN PICTURES. The app draws everything itself (NookArt.tsx, PetFigure.tsx); a picture added here replaces that drawing.
 import type { ImageSourcePropType } from "react-native";
+
+import type { ShapeKey } from "./look";
 
 type Img = ImageSourcePropType | null;
 
-/** The whole room behind the pet (wall, floor, window, furniture). */
+/** Replaces the wall and floor. */
 // e.g. require("@/assets/room/background.png")
 export const ROOM_BACKGROUND: Img = null;
 
-/** The pet's picture. Keyed by lower-case species ("dog", "cat", ...); "default" is used for any other species. null = emoji. */
-// e.g. { dog: require("@/assets/room/pet-dog.png"), default: require("@/assets/room/pet-default.png") }
-export const PET_IMAGES: Partial<Record<string, ImageSourcePropType>> = {};
-
 /**
- * Decor every pet starts with, one per spot. It is shown until the user places their own item in that spot,
- * and comes back if they remove it. Spots: "rug" | "cushion" | "plant" (positions: SLOT_POSITIONS in logic.ts).
+ * The virtual pet, one entry per shape in look.ts. A shape without pictures uses the drawing.
+ * Export three see-through PNGs per shape, all on the same 1260 x 1140 canvas so they line up (these pets do not blink or wag):
+ *   body:     the whole pet filled with solid white. The app paints it in the fur colour.
+ *   markings: only the patches (chest, paws, muzzle...) in solid white. The app paints them too. Optional.
+ *   lines:    outline, eyes, nose and any shading, in their final colours. Always on top, never recoloured.
  */
-// e.g. { rug: require("@/assets/room/default-rug.png"), cushion: require("@/assets/room/default-bed.png") }
-export const DEFAULT_DECOR: Partial<Record<"rug" | "cushion" | "plant", ImageSourcePropType>> = {};
+// e.g. { "dog-floppy": { body: require("@/assets/room/dog-floppy-body.png"), markings: require("@/assets/room/dog-floppy-markings.png"), lines: require("@/assets/room/dog-floppy-lines.png") } }
+export const PET_ART: Partial<Record<ShapeKey, { body: ImageSourcePropType; markings?: ImageSourcePropType; lines: ImageSourcePropType }>> = {};
 
 /**
  * Picture of each shop item, keyed by shop_items.image_key (or the item id when image_key is null).
- * Used in two places: in the room once the user places the item, and in its Decor shop card (the square picture slot).
- * An item without a picture keeps an empty slot in its card, so the grid layout does not change.
+ * The free items every room starts with work the same way; their ids are in STARTERS in logic.ts.
+ * Used in the room and in the item's card. Fill the whole box of the slot (SLOT_BOXES in logic.ts), with the item standing at the bottom.
  */
 // e.g. { "sage-cushion": require("@/assets/room/sage-cushion.png"), "cloudy-rug": require("@/assets/room/cloudy-rug.png") }
 export const ITEM_IMAGES: Record<string, ImageSourcePropType> = {};

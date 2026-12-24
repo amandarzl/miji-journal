@@ -8,9 +8,9 @@ export async function fetchShop(): Promise<ShopItem[]> {
   return (data ?? []) as ShopItem[];
 }
 
-/** Item ids the signed-in user owns (row-level security limits this to their own rows). */
-export async function fetchOwned(): Promise<string[]> {
-  const { data, error } = await supabase.from("owned_items").select("item_id");
+/** Item ids the pet owns. */
+export async function fetchOwned(petId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("pet_owned_items").select("item_id").eq("pet_id", petId);
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => r.item_id as string);
 }
@@ -23,8 +23,8 @@ export async function fetchRoom(petId: string): Promise<{ slot: string; item_id:
 
 // The three actions go through database functions only; they check coins and ownership on the server.
 // They return an error message to show the user, or null on success.
-export async function buyItem(itemId: string): Promise<string | null> {
-  const { error } = await supabase.rpc("buy_item", { p_item_id: itemId });
+export async function buyItem(petId: string, itemId: string): Promise<string | null> {
+  const { error } = await supabase.rpc("buy_item", { p_pet_id: petId, p_item_id: itemId });
   return error ? error.message : null;
 }
 

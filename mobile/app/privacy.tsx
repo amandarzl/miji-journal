@@ -7,7 +7,7 @@ const SECTIONS: { title: string; body: string }[] = [
   {
     title: "What miji keeps",
     body:
-      "Your account (the email and name from Google or Apple), and what you add: pets and their details (name, species, birthday, weight, rabies status, temperament, photo), care logs, daily goals, journal entries, appointments and the room items you own.",
+      "Your account (the email and name from Google or Apple), and what you add: pets and their details (name, species, birthday, weight, rabies status, temperament, photo), care logs, daily goals, journal entries, appointments, and each pet’s coins and room items.",
   },
   {
     title: "Where it is stored",

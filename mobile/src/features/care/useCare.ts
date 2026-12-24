@@ -6,7 +6,7 @@ import { usePets } from "@/src/features/pets/PetProvider";
 import { fetchCoinBalance, fetchGoals, fetchLogs } from "./api";
 import { DEFAULT_GOALS, type CareLog, type Goals } from "./logic";
 
-/** Loads the selected pet's logs, goals and the user's coin balance; reloads whenever the screen regains focus. */
+/** Loads the selected pet's logs, goals and coin balance; reloads whenever the screen regains focus. */
 export function useCare() {
   const { pet } = usePets();
   const [logs, setLogs] = useState<CareLog[]>([]);
@@ -22,7 +22,7 @@ export function useCare() {
       return;
     }
     try {
-      const [l, g, c] = await Promise.all([fetchLogs(pet.id), fetchGoals(pet.id), fetchCoinBalance()]);
+      const [l, g, c] = await Promise.all([fetchLogs(pet.id), fetchGoals(pet.id), fetchCoinBalance(pet.id)]);
       setLogs(l);
       setGoals(g);
       setCoins(c);

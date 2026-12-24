@@ -28,6 +28,14 @@ const ICONS = {
   share: { ios: "person.badge.plus", android: "person_add", web: "person_add" },
   camera: { ios: "camera.fill", android: "photo_camera", web: "photo_camera" },
   trash: { ios: "trash", android: "delete", web: "delete" },
+  lock: { ios: "lock", android: "lock", web: "lock" },
+  inRoom: { ios: "checkmark.circle", android: "check_circle", web: "check_circle" },
+  rug: { ios: "square.grid.3x3", android: "texture", web: "texture" },
+  plant: { ios: "leaf", android: "potted_plant", web: "potted_plant" },
+  lamp: { ios: "lamp.floor", android: "floor_lamp", web: "floor_lamp" },
+  table: { ios: "table.furniture", android: "table_restaurant", web: "table_restaurant" },
+  basket: { ios: "basket", android: "shopping_basket", web: "shopping_basket" },
+  wall: { ios: "photo.artframe", android: "wall_art", web: "wall_art" },
   down: { ios: "chevron.down", android: "expand_more", web: "expand_more" },
 } satisfies Record<string, SymbolViewProps["name"]>;
 

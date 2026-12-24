@@ -211,7 +211,7 @@ export default function Home() {
             <View style={home.roomCircle} />
             <Text style={[home.eyebrow, { marginTop: 0, color: "#49664a" }]}>{pet.name}’s room</Text>
             <Text style={{ marginTop: 6, fontSize: 18, fontWeight: "600", color: C.greenText }}>Make {pet.name}’s room your own</Text>
-            <Text style={{ marginTop: 6, color: "#49664a" }}>Use your coins to unlock cushions, rugs and plants.</Text>
+            <Text style={{ marginTop: 6, color: "#49664a" }}>Use {pet.name}’s coins to unlock cushions, rugs and plants.</Text>
           </Pressable>
           {TAG_FINDER ? (
             <Pressable accessibilityRole="button" accessibilityHint={TAG_FINDER.hint} onPress={openTagFinder} style={[home.stores, { backgroundColor: CARE_COLORS.weight.bg }]}>

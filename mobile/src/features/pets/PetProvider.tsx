@@ -20,6 +20,10 @@ export type Pet = {
   rabies_date: string | null;
   temperament: string | null;
   avatar_url: string | null;
+  // The virtual pet in the Room tab. Missing until migration 013 has been run.
+  look_shape?: string | null;
+  look_color?: string | null;
+  look_markings?: string | null;
 };
 
 export type PetInput = {
@@ -37,6 +41,9 @@ export type PetInput = {
   rabies_date?: string | null;
   temperament?: string | null;
   avatar_url?: string | null;
+  look_shape?: string | null;
+  look_color?: string | null;
+  look_markings?: string | null;
 };
 
 type PetState = {

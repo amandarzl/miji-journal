@@ -8,17 +8,25 @@ import { Text, View } from "@/components/Themed";
 import { ensureNotificationPermission, notificationsAllowed } from "@/src/features/calendar/reminders";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { ROLE_OPTIONS, useProfile, type Role } from "@/src/features/profile/ProfileProvider";
+import { lookFields, lookOf, type Look } from "@/src/features/room/look";
+import { LookPicker } from "@/src/features/room/LookPicker";
+import { useAuth } from "@/src/features/auth/AuthProvider";
 import { REMINDER_OPTIONS, reminderKey } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
 import { Button, ChoiceChips, ErrorText, Field, styles } from "@/src/ui";
 
-const STEPS = ["Welcome", "About you", "Your first pet", "Daily goals", "Reminders & location"] as const;
+const STEPS = ["Welcome", "About you", "Your first pet", "Your virtual pet", "Daily goals", "Reminders & location"] as const;
+const LOOK_STEP = 3;
 type PermissionState = "unknown" | "granted" | "blocked" | "not-asked";
 
 /** First-run setup. Every step can be skipped; Finish marks setup done (profiles.onboarded_at). */
 export default function Onboarding() {
   const { profile, updateProfile, completeOnboarding } = useProfile();
-  const { pet } = usePets();
+  const { pet, updatePet } = usePets();
+  const { session } = useAuth();
+  const mine = pet !== null && pet.owner_id === session?.user.id; // only the owner can change a pet's look
+  const [draft, setDraft] = useState<{ petId: string; look: Look } | null>(null);
+  const petLook = pet ? (draft?.petId === pet.id ? draft.look : lookOf(pet)) : null;
   const { prefs, setPrefs } = usePrefs();
   const [step, setStepState] = useState(0);
   const stepKey = `onboarding:step:${profile?.id ?? ""}`;
@@ -80,6 +88,12 @@ export default function Onboarding() {
       setBusy(false);
       if (err) return setError(err);
     }
+    if (step === LOOK_STEP && pet && petLook && mine) {
+      setBusy(true);
+      const err = await updatePet(pet.id, { name: pet.name, species: pet.species, ...lookFields(petLook) });
+      setBusy(false);
+      if (err) return setError(err);
+    }
     if (last) {
       setBusy(true);
       const err = await completeOnboarding();
@@ -129,18 +143,29 @@ export default function Onboarding() {
         </View>
       ) : null}
 
-      {step === 3 ? (
+      {step === LOOK_STEP ? (
+        pet && petLook && mine ? (
+          <View>
+            <Text style={{ marginBottom: 12 }}>Make a virtual {pet.name} to live in the Room tab. Pick what looks closest; you can change it any time.</Text>
+            <LookPicker species={pet.species} value={petLook} onChange={(l) => setDraft({ petId: pet.id, look: l })} />
+          </View>
+        ) : (
+          <Text style={styles.muted}>{pet ? `${pet.name}’s owner chooses how ${pet.name} looks.` : "Add a pet first (previous step) to create your virtual pet."}</Text>
+        )
+      ) : null}
+
+      {step === 4 ? (
         <View>
           <Text style={{ marginBottom: 8 }}>Set daily targets for activity, meals and sleep. Defaults are fine if you are not sure.</Text>
           {pet ? (
             <Button title={`Set ${pet.name}’s goals`} secondary onPress={() => router.push("/goals")} />
           ) : (
-            <Text style={styles.muted}>Add a pet first (previous step) to set goals.</Text>
+            <Text style={styles.muted}>Add a pet first to set goals.</Text>
           )}
         </View>
       ) : null}
 
-      {step === 4 ? (
+      {step === 5 ? (
         <View>
           <Text style={styles.label}>Default appointment reminder</Text>
           <ChoiceChips
@@ -176,7 +201,22 @@ export default function Onboarding() {
         disabled={busy}
         onPress={next}
       />
-      {step > 0 ? <Button title="Back" secondary disabled={busy} onPress={() => setStep(step - 1)} /> : null}
+      {/* A failed save (for example offline) must not trap anyone in setup. */}
+      {step === LOOK_STEP && error ? (
+        <Button
+          title="Skip for now"
+          secondary
+          disabled={busy}
+          onPress={() => {
+            setError("");
+            setStep(step + 1);
+          }}
+        />
+      ) : null}
+      {step > 0 ? <Button title="Back" secondary disabled={busy} onPress={() => {
+            setError("");
+            setStep(step - 1);
+          }} /> : null}
     </ScrollView>
   );
 }

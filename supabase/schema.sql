@@ -35,11 +35,14 @@ DROP FUNCTION IF EXISTS public.handle_new_user();
 DROP FUNCTION IF EXISTS public.has_pet_access(UUID);
 DROP FUNCTION IF EXISTS public.award_coins_for_log();
 DROP FUNCTION IF EXISTS public.my_coin_balance();
+DROP FUNCTION IF EXISTS public.pet_coin_balance(UUID);
 DROP FUNCTION IF EXISTS public.buy_item(TEXT);
+DROP FUNCTION IF EXISTS public.buy_item(UUID, TEXT);
 DROP FUNCTION IF EXISTS public.equip_item(UUID, TEXT);
 DROP FUNCTION IF EXISTS public.unequip_item(UUID, TEXT);
 
 DROP TABLE IF EXISTS public.pet_room_items CASCADE;
+DROP TABLE IF EXISTS public.pet_owned_items CASCADE;
 DROP TABLE IF EXISTS public.owned_items CASCADE;
 DROP TABLE IF EXISTS public.shop_items CASCADE;
 DROP TABLE IF EXISTS public.coin_ledger CASCADE;
@@ -106,8 +109,16 @@ CREATE TABLE public.pets (
   rabies_status TEXT CHECK (rabies_status IS NULL OR rabies_status IN ('vaccinated', 'not_vaccinated', 'unknown')),
   rabies_date DATE,
   temperament TEXT CHECK (temperament IS NULL OR char_length(temperament) <= 200),
+  look_shape TEXT, -- how the pet looks in its room (names from the app); NULL = default
+  look_color TEXT,
+  look_markings TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT pets_look_check CHECK (
+    (look_shape IS NULL OR char_length(look_shape) <= 40)
+    AND (look_color IS NULL OR char_length(look_color) <= 40)
+    AND (look_markings IS NULL OR char_length(look_markings) <= 40)
+  )
 );
 
 -- ==========================================
@@ -199,8 +210,8 @@ CREATE TABLE public.pet_goals (
 -- ==========================================
 CREATE TABLE public.coin_ledger (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  pet_id UUID REFERENCES public.pets(id) ON DELETE SET NULL,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL, -- who logged or bought; the coins are the pet's
+  pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE,
   care_log_id UUID REFERENCES public.care_logs(id) ON DELETE SET NULL,
   delta INT NOT NULL,
   reason TEXT NOT NULL,
@@ -212,6 +223,7 @@ CREATE TABLE public.coin_ledger (
 -- ==========================================
 CREATE INDEX idx_pets_owner_id ON public.pets(owner_id);
 CREATE INDEX idx_pet_members_user_id ON public.pet_members(user_id);
+CREATE INDEX idx_coin_ledger_pet ON public.coin_ledger(pet_id, created_at DESC);
 CREATE INDEX idx_care_logs_pet_id ON public.care_logs(pet_id);
 CREATE INDEX idx_care_logs_pet_logged_at ON public.care_logs(pet_id, logged_at DESC);
 CREATE INDEX idx_crm_contacts_owner_id ON public.crm_contacts(owner_id);
@@ -300,7 +312,7 @@ CREATE POLICY "Goals update" ON public.pet_goals FOR UPDATE USING (public.has_pe
 CREATE POLICY "Own ledger read" ON public.coin_ledger FOR SELECT USING (auth.uid() = user_id);
 
 -- ==========================================
--- 11. COINS: award 10 per logged entry, capped at 50 per user per UTC day
+-- 11. COINS: award 10 per logged entry, capped at 50 per pet per UTC day
 -- ==========================================
 CREATE OR REPLACE FUNCTION public.award_coins_for_log()
 RETURNS TRIGGER AS $$
@@ -313,9 +325,12 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  -- One at a time per pet, so entries saved together cannot pass the cap.
+  PERFORM pg_advisory_xact_lock(hashtext(NEW.pet_id::text));
+
   SELECT COALESCE(SUM(delta), 0) INTO earned_today
   FROM public.coin_ledger
-  WHERE user_id = NEW.logged_by
+  WHERE pet_id = NEW.pet_id
     AND delta > 0
     AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
 
@@ -331,13 +346,15 @@ CREATE TRIGGER on_care_log_created
   AFTER INSERT ON public.care_logs
   FOR EACH ROW EXECUTE PROCEDURE public.award_coins_for_log();
 
-CREATE OR REPLACE FUNCTION public.my_coin_balance()
+-- A pet's balance (0 for a pet the caller has no access to).
+CREATE OR REPLACE FUNCTION public.pet_coin_balance(p_pet_id UUID)
 RETURNS INT AS $$
-  SELECT COALESCE(SUM(delta), 0)::INT FROM public.coin_ledger WHERE user_id = auth.uid();
+  SELECT COALESCE(SUM(delta), 0)::INT FROM public.coin_ledger
+  WHERE pet_id = p_pet_id AND public.has_pet_access(p_pet_id);
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 
 -- ==========================================
--- 11b. PET ROOM + SHOP (same content as migrations/006_pet_room.sql)
+-- 11b. PET ROOM + SHOP (migrations/006_pet_room.sql with 014_pet_coins.sql)
 -- ==========================================
 -- ==========================================
 -- 1. Tables
@@ -345,24 +362,24 @@ $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 CREATE TABLE IF NOT EXISTS public.shop_items (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  slot TEXT NOT NULL CHECK (slot IN ('cushion', 'rug', 'plant')),
+  slot TEXT NOT NULL CHECK (slot IN ('cushion', 'rug', 'plant', 'lamp', 'table', 'basket', 'wall')),
   price INT NOT NULL CHECK (price >= 0),
   sort INT NOT NULL DEFAULT 0,
   image_key TEXT -- reserved for the user's own drawings; NULL = placeholder art
 );
 
--- Coins and owned items belong to the user and are shared across their pets (as in the prototype).
-CREATE TABLE IF NOT EXISTS public.owned_items (
-  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+-- Decor belongs to the pet it was bought for.
+CREATE TABLE IF NOT EXISTS public.pet_owned_items (
+  pet_id UUID NOT NULL REFERENCES public.pets(id) ON DELETE CASCADE,
   item_id TEXT NOT NULL REFERENCES public.shop_items(id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  PRIMARY KEY (user_id, item_id)
+  PRIMARY KEY (pet_id, item_id)
 );
 
 -- One item per slot per pet.
 CREATE TABLE IF NOT EXISTS public.pet_room_items (
   pet_id UUID NOT NULL REFERENCES public.pets(id) ON DELETE CASCADE,
-  slot TEXT NOT NULL CHECK (slot IN ('cushion', 'rug', 'plant')),
+  slot TEXT NOT NULL CHECK (slot IN ('cushion', 'rug', 'plant', 'lamp', 'table', 'basket', 'wall')),
   item_id TEXT NOT NULL REFERENCES public.shop_items(id) ON DELETE CASCADE,
   PRIMARY KEY (pet_id, slot)
 );
@@ -371,14 +388,14 @@ CREATE TABLE IF NOT EXISTS public.pet_room_items (
 -- 2. RLS: read-only from the client
 -- ==========================================
 ALTER TABLE public.shop_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.owned_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pet_owned_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pet_room_items ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Catalog readable" ON public.shop_items;
 CREATE POLICY "Catalog readable" ON public.shop_items FOR SELECT TO authenticated USING (true);
 
-DROP POLICY IF EXISTS "Own items read" ON public.owned_items;
-CREATE POLICY "Own items read" ON public.owned_items FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Pet items read" ON public.pet_owned_items;
+CREATE POLICY "Pet items read" ON public.pet_owned_items FOR SELECT USING (public.has_pet_access(pet_id));
 
 DROP POLICY IF EXISTS "Room read" ON public.pet_room_items;
 CREATE POLICY "Room read" ON public.pet_room_items FOR SELECT USING (public.has_pet_access(pet_id));
@@ -387,80 +404,93 @@ CREATE POLICY "Room read" ON public.pet_room_items FOR SELECT USING (public.has_
 -- ==========================================
 -- 3. RPCs
 -- ==========================================
--- Buy an item. Returns the new coin balance. Raises readable errors the app shows as-is.
-CREATE OR REPLACE FUNCTION public.buy_item(p_item_id TEXT)
-RETURNS INT AS $
+-- Buy an item for a pet with that pet's coins. Returns the new balance. Raises readable errors the app shows as-is.
+CREATE OR REPLACE FUNCTION public.buy_item(p_pet_id UUID, p_item_id TEXT)
+RETURNS INT AS $$
 DECLARE
   uid UUID := auth.uid();
   item public.shop_items%ROWTYPE;
   balance INT;
 BEGIN
   IF uid IS NULL THEN RAISE EXCEPTION 'Not signed in.'; END IF;
+  IF NOT public.has_pet_access(p_pet_id) THEN RAISE EXCEPTION 'No access to this pet.'; END IF;
   SELECT * INTO item FROM public.shop_items WHERE id = p_item_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'That item does not exist.'; END IF;
 
-  -- Serialize this user's purchases so two taps cannot both pass the balance check.
-  PERFORM pg_advisory_xact_lock(hashtext(uid::text));
+  -- Serialize this pet's purchases so two taps (or two people) cannot both pass the balance check.
+  PERFORM pg_advisory_xact_lock(hashtext(p_pet_id::text));
 
-  IF EXISTS (SELECT 1 FROM public.owned_items WHERE user_id = uid AND item_id = p_item_id) THEN
-    RAISE EXCEPTION 'You already own this item.';
+  IF EXISTS (SELECT 1 FROM public.pet_owned_items WHERE pet_id = p_pet_id AND item_id = p_item_id) THEN
+    RAISE EXCEPTION 'This pet already has this item.';
   END IF;
 
-  SELECT COALESCE(SUM(delta), 0) INTO balance FROM public.coin_ledger WHERE user_id = uid;
+  SELECT COALESCE(SUM(delta), 0) INTO balance FROM public.coin_ledger WHERE pet_id = p_pet_id;
   IF balance < item.price THEN
     RAISE EXCEPTION 'Not enough coins yet. Log care to earn more.';
   END IF;
 
-  INSERT INTO public.coin_ledger (user_id, delta, reason) VALUES (uid, -item.price, 'purchase:' || item.id);
-  INSERT INTO public.owned_items (user_id, item_id) VALUES (uid, item.id);
+  INSERT INTO public.coin_ledger (user_id, pet_id, delta, reason) VALUES (uid, p_pet_id, -item.price, 'purchase:' || item.id);
+  INSERT INTO public.pet_owned_items (pet_id, item_id) VALUES (p_pet_id, item.id);
   RETURN balance - item.price;
 END;
-$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
--- Put an owned item in a pet's room (replaces whatever is in that slot).
+-- Put an item the pet owns in its room (replaces whatever is in that slot).
 CREATE OR REPLACE FUNCTION public.equip_item(p_pet_id UUID, p_item_id TEXT)
-RETURNS VOID AS $
+RETURNS VOID AS $$
 DECLARE
-  uid UUID := auth.uid();
   item_slot TEXT;
 BEGIN
-  IF uid IS NULL THEN RAISE EXCEPTION 'Not signed in.'; END IF;
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not signed in.'; END IF;
   IF NOT public.has_pet_access(p_pet_id) THEN RAISE EXCEPTION 'No access to this pet.'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.owned_items WHERE user_id = uid AND item_id = p_item_id) THEN
-    RAISE EXCEPTION 'You do not own this item yet.';
+  IF NOT EXISTS (SELECT 1 FROM public.pet_owned_items WHERE pet_id = p_pet_id AND item_id = p_item_id) THEN
+    RAISE EXCEPTION 'This pet does not have this item yet.';
   END IF;
   SELECT slot INTO item_slot FROM public.shop_items WHERE id = p_item_id;
   INSERT INTO public.pet_room_items (pet_id, slot, item_id) VALUES (p_pet_id, item_slot, p_item_id)
   ON CONFLICT (pet_id, slot) DO UPDATE SET item_id = EXCLUDED.item_id;
 END;
-$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- Take whatever is in a slot out of a pet's room (the item stays owned).
 CREATE OR REPLACE FUNCTION public.unequip_item(p_pet_id UUID, p_slot TEXT)
-RETURNS VOID AS $
+RETURNS VOID AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not signed in.'; END IF;
   IF NOT public.has_pet_access(p_pet_id) THEN RAISE EXCEPTION 'No access to this pet.'; END IF;
   DELETE FROM public.pet_room_items WHERE pet_id = p_pet_id AND slot = p_slot;
 END;
-$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- Only signed-in users may call the RPCs.
-REVOKE ALL ON FUNCTION public.buy_item(TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.pet_coin_balance(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.buy_item(UUID, TEXT) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.equip_item(UUID, TEXT) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.unequip_item(UUID, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.buy_item(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.pet_coin_balance(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.buy_item(UUID, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.equip_item(UUID, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.unequip_item(UUID, TEXT) TO authenticated;
 
 -- ==========================================
--- 4. Seed: the prototype's four items
+-- 4. Seed: the shop items
 -- ==========================================
 INSERT INTO public.shop_items (id, name, slot, price, sort) VALUES
   ('sage-cushion',  'Sage cushion',   'cushion', 120, 1),
   ('sunny-cushion', 'Sunny cushion',  'cushion', 180, 2),
   ('cloudy-rug',    'Cloudy rug',     'rug',     240, 3),
-  ('monstera',      'Monstera plant', 'plant',   320, 4)
+  ('monstera',      'Monstera plant', 'plant',   320, 4),
+  ('rose-armchair', 'Rose armchair', 'cushion', 300, 5),
+  ('daisy-rug',     'Daisy rug',     'rug',     160, 6),
+  ('little-cactus', 'Little cactus', 'plant',   100, 7),
+  ('paper-lantern', 'Paper lantern', 'lamp',    160, 8),
+  ('mushroom-lamp', 'Mushroom lamp', 'lamp',    220, 9),
+  ('book-stack',    'Book stack',    'table',   140, 10),
+  ('drawer-table',  'Drawer table',  'table',   200, 11),
+  ('toy-basket',    'Toy basket',    'basket',  120, 12),
+  ('picnic-bag',    'Picnic bag',    'basket',  180, 13),
+  ('wall-note',     'Wall note',     'wall',    60,  14),
+  ('moon-print',    'Moon print',    'wall',    140, 15)
 ON CONFLICT (id) DO NOTHING;
 
 -- ==========================================

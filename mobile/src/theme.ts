@@ -26,6 +26,9 @@ export const C = {
   danger: "#b3261e",
 } as const;
 
+/** The Customize sheet. */
+export const SHEET = { bg: "#eef4ea", card: "#dfe8d7", accent: "#4a7748", grabber: "#b4c1b4", line: "#dbe5d5" } as const;
+
 /** Background and icon colour for each kind of care. */
 export const CARE_COLORS = {
   walk: { bg: "#dcefc8", ink: "#3d6b38" },

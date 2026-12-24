@@ -10,10 +10,11 @@ import { PetAvatar } from "@/src/PetAvatar";
 import { Text, View } from "@/components/Themed";
 import { GENDER_OPTIONS, RABIES_OPTIONS, validateRabiesDate } from "@/src/features/pets/logic";
 import { usePets } from "@/src/features/pets/PetProvider";
+import { KIND_OPTIONS, kindOf, type PetKind } from "@/src/features/room/look";
 import { DateField } from "@/src/DateField";
 import { parseWeightInput, weightInputValue } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
-import { Button, ErrorText, Field, styles } from "@/src/ui";
+import { Button, ChoiceChips, ErrorText, Field, styles } from "@/src/ui";
 
 /** Add a pet, or edit one when opened with ?id=<petId>. */
 export default function PetForm() {
@@ -28,6 +29,7 @@ export default function PetForm() {
 
   const [name, setName] = useState(existing?.name ?? "");
   const [species, setSpecies] = useState(existing?.species ?? "");
+  const [kind, setKind] = useState<PetKind | null>(existing ? kindOf(existing.species) : null);
   const [gender, setGender] = useState<string | null>(existing?.gender ?? null);
   const [breed, setBreed] = useState(existing?.breed ?? "");
   const [dob, setDob] = useState(existing?.date_of_birth ?? "");
@@ -71,7 +73,7 @@ export default function PetForm() {
 
   const save = async () => {
     if (!name.trim() || !species.trim()) {
-      setError("Name and species are required (e.g. Dog, Cat).");
+      setError(kind === "other" ? "Name and the kind of animal are required." : "Name is required, and choose Dog, Cat or Other.");
       return;
     }
     if (dob.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(dob.trim())) {
@@ -124,7 +126,17 @@ export default function PetForm() {
         <Text style={[styles.muted, { marginBottom: 12 }]}>You can add a photo after saving the pet.</Text>
       ) : null}
       <Field label="Name" value={name} onChangeText={setName} />
-      <Field label="Species" value={species} onChangeText={setSpecies} placeholder="Dog, Cat…" />
+      <Text style={styles.label}>Species</Text>
+      <ChoiceChips
+        options={KIND_OPTIONS}
+        value={kind}
+        onChange={(k) => {
+          if (k === kind) return; // keeps older free text such as "Puppy"
+          setKind(k);
+          setSpecies(k === "dog" ? "Dog" : k === "cat" ? "Cat" : "");
+        }}
+      />
+      {kind === "other" ? <Field label="What kind of animal?" value={species} onChangeText={setSpecies} placeholder="Rabbit, hamster, bird…" /> : null}
       <Text style={styles.label}>Gender (optional)</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
         {GENDER_OPTIONS.map((o) => (

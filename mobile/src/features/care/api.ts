@@ -72,8 +72,9 @@ export async function saveGoals(petId: string, goals: Goals): Promise<string | n
   return error ? error.message : null;
 }
 
-export async function fetchCoinBalance(): Promise<number> {
-  const { data, error } = await supabase.rpc("my_coin_balance");
+/** The pet's own coins, shared by everyone who cares for it. */
+export async function fetchCoinBalance(petId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("pet_coin_balance", { p_pet_id: petId });
   if (error) throw new Error(error.message);
   return (data as number) ?? 0;
 }
