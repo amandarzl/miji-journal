@@ -3,7 +3,7 @@
 --
 -- !! DESTRUCTIVE: this script DROPS every table below and recreates it. Use it only for a
 -- !! brand-new/empty project or a deliberate reset. To update an EXISTING database that
--- !! already has data, run supabase/migrations/*.sql (or supabase/apply_pending.sql) instead.
+-- !! already has data, run the newer files in supabase/migrations in order instead.
 -- ==========================================================================================
 
 -- Safety guard: refuse to run (and so refuse to delete anything) when the database already holds pets or care entries.
@@ -14,13 +14,13 @@ BEGIN
   IF to_regclass('public.pets') IS NOT NULL THEN
     EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pets)' INTO has_rows;
     IF has_rows THEN
-      RAISE EXCEPTION 'schema.sql would delete your existing data (public.pets is not empty). To update an existing database run supabase/apply_pending.sql instead.';
+      RAISE EXCEPTION 'schema.sql would delete your existing data (public.pets is not empty). To update an existing database run the newer files in supabase/migrations instead.';
     END IF;
   END IF;
   IF to_regclass('public.care_logs') IS NOT NULL THEN
     EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.care_logs)' INTO has_rows;
     IF has_rows THEN
-      RAISE EXCEPTION 'schema.sql would delete your existing data (public.care_logs is not empty). To update an existing database run supabase/apply_pending.sql instead.';
+      RAISE EXCEPTION 'schema.sql would delete your existing data (public.care_logs is not empty). To update an existing database run the newer files in supabase/migrations instead.';
     END IF;
   END IF;
 END
