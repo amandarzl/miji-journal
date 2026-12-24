@@ -7,6 +7,7 @@ import { cancelAllReminders, ensureNotificationPermission, notificationsAllowed 
 import { ROLE_OPTIONS, useProfile, type Role } from "@/src/features/profile/ProfileProvider";
 import { REMINDER_OPTIONS, reminderKey, type TimeFormat, type WeightUnit } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
+import { usePets } from "@/src/features/pets/PetProvider";
 import { removeAllMyPhotos } from "@/src/features/pets/photo";
 import { clearLocalData } from "@/src/features/places/cache";
 import { supabase } from "@/src/lib/supabase";
@@ -24,6 +25,7 @@ const TIME_OPTIONS: { key: TimeFormat; label: string }[] = [
 export default function Settings() {
   const { profile, updateProfile } = useProfile();
   const { prefs, setPrefs } = usePrefs();
+  const { pet } = usePets();
   const [name, setName] = useState(profile?.full_name ?? "");
   const [role, setRole] = useState<Role>(profile?.role ?? "owner");
   const [saved, setSaved] = useState("");
@@ -123,7 +125,8 @@ export default function Settings() {
       ) : null}
 
       <Text style={styles.h2}>Pets & goals</Text>
-      <Button title="Daily goals" secondary onPress={() => router.push("/goals")} />
+      {/* Goals belong to a pet; without one that page is empty. */}
+      {pet ? <Button title="Daily goals" secondary onPress={() => router.push("/goals")} /> : null}
       <Button title="Privacy policy" secondary onPress={() => router.push("/privacy")} />
 
       <Text style={styles.h2}>Setup</Text>

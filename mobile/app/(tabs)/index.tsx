@@ -67,6 +67,7 @@ export default function Home() {
         <Text style={styles.h1}>Welcome to miji</Text>
         <Text style={[styles.muted, { marginBottom: 12 }]}>Add your first pet to start a care journal.</Text>
         <Button title="Add a pet" onPress={() => router.push("/pet-form")} />
+        <Button title="Settings" secondary onPress={() => router.push("/settings")} />
       </View>
     );
   }

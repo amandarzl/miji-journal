@@ -25,7 +25,7 @@ export default function Pets() {
 
   if (pets.length === 0 && error) return <LoadError message={error} onRetry={retry} />;
 
-  if (!pet) return <NoPet title="My pets" message="No pets yet." onAdd={() => router.push("/pet-form")} />;
+  if (!pet) return <NoPet title="My pets" message="No pets yet." onAdd={() => router.push("/pet-form")} onSettings={() => router.push("/settings")} />;
 
   // The key starts each pet fresh: first tab, menu closed, no message.
   return <PetProfile key={pet.id} pet={pet} />;

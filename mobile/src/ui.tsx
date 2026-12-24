@@ -22,12 +22,13 @@ export function PageHeader({ eyebrow, title, action }: { eyebrow: string; title:
 }
 
 /** A tab with nothing to show yet because there is no pet. */
-export function NoPet({ title, message, onAdd }: { title: string; message: string; onAdd: () => void }) {
+export function NoPet({ title, message, onAdd, onSettings }: { title: string; message: string; onAdd: () => void; onSettings?: () => void }) {
   return (
     <View style={styles.screen}>
       <PageHeader eyebrow="miji" title={title} />
       <Text style={[styles.muted, { marginBottom: 12 }]}>{message}</Text>
       <Button title="Add a pet" onPress={onAdd} />
+      {onSettings ? <Button title="Settings" secondary onPress={onSettings} /> : null}
     </View>
   );
 }
