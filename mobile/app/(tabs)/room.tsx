@@ -37,7 +37,6 @@ export default function RoomTab() {
   if (loading) return <ActivityIndicator color={C.green} style={{ marginTop: insets.top + 40 }} />;
 
   const openShop = (slot?: Slot) => router.push({ pathname: "/decor-shop", params: slot ? { slot } : {} });
-  const placed = Object.values(equipped).filter(Boolean).length;
   const petArt = PET_IMAGES[pet.species.trim().toLowerCase()] ?? PET_IMAGES.default;
 
   return (
@@ -83,12 +82,7 @@ export default function RoomTab() {
           {error ? <ErrorText>{error}</ErrorText> : null}
         </View>
 
-        <View style={{ position: "absolute", left: 20, right: 20, bottom: 16, alignItems: "center", gap: 8 }}>
-          <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, backgroundColor: "#fffaf0" }}>
-            <Text style={{ fontWeight: "600", color: "#435b4c" }}>
-              {placed} decor {placed === 1 ? "item" : "items"} placed
-            </Text>
-          </View>
+        <View style={{ position: "absolute", left: 20, right: 20, bottom: 16, alignItems: "center" }}>
           <Pressable accessibilityRole="button" accessibilityHint="Opens the decor shop" onPress={() => openShop()} style={[styles.button, styles.row, SHADOW.raised, { minHeight: 48, borderRadius: 24, paddingHorizontal: 20 }]}>
             <Icon name="sparkle" size={18} color="#fff" />
             <Text style={styles.buttonText}>Customize room</Text>
