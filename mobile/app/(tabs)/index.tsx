@@ -212,13 +212,12 @@ export default function Home() {
             <Text style={{ marginTop: 6, fontSize: 18, fontWeight: "600", color: C.greenText }}>Make {pet.name}’s room your own</Text>
             <Text style={{ marginTop: 6, color: "#49664a" }}>Use your coins to unlock cushions, rugs and plants.</Text>
           </Pressable>
-          {/* Find My only exists on Apple devices. */}
-          {Platform.OS === "ios" ? (
-            <Pressable accessibilityRole="button" accessibilityHint="Opens the Find My app" onPress={openFindMy} style={[home.stores, { backgroundColor: CARE_COLORS.weight.bg }]}>
+          {TAG_FINDER ? (
+            <Pressable accessibilityRole="button" accessibilityHint={TAG_FINDER.hint} onPress={openTagFinder} style={[home.stores, { backgroundColor: CARE_COLORS.weight.bg }]}>
               <IconTile icon="pets" bg={C.card} ink={CARE_COLORS.weight.ink} size={48} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: "700" }}>Find my pet</Text>
-                <Text style={{ color: C.inkSoft }}>See {pet.name}’s tag in Find My. For alerts, choose the tag there and turn on Notify When Left Behind.</Text>
+                <Text style={{ color: C.inkSoft }}>See {pet.name}’s tag in {TAG_FINDER.text}</Text>
               </View>
               <Icon name="next" size={20} color={C.inkSoft} />
             </Pressable>
@@ -239,8 +238,27 @@ export default function Home() {
   );
 }
 
-/** Opens Find My on its Items tab, where the pet's tag is. Apple does not share the tag's location with other apps. */
-const openFindMy = () => Linking.openURL("findmy://items").catch(() => Alert.alert("Couldn’t open Find My", "Open the Find My app from your Home Screen, then tap Items."));
+/** The phone's own app for finding a Bluetooth tag; none on the web. These apps do not share a tag's location with miji, so the card only opens them. */
+const TAG_FINDER = Platform.select({
+  ios: {
+    text: "Find My. For alerts, choose the tag there and turn on Notify When Left Behind.",
+    hint: "Opens the Find My app",
+    url: "findmy://items",
+    failed: ["Couldn’t open Find My", "Open the Find My app from your Home Screen, then tap Items."],
+  },
+  android: {
+    text: "Google’s Find Hub.",
+    hint: "Opens Find Hub in the Play Store",
+    // The store page works whether or not Find Hub is installed: it shows Open or Install.
+    url: "https://play.google.com/store/apps/details?id=com.google.android.apps.adm",
+    failed: ["Couldn’t open Find Hub", "Open the Find Hub app from your phone’s app list."],
+  },
+  default: null,
+});
+
+const openTagFinder = () => {
+  if (TAG_FINDER) Linking.openURL(TAG_FINDER.url).catch(() => Alert.alert(TAG_FINDER.failed[0], TAG_FINDER.failed[1]));
+};
 
 const home = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.green, paddingHorizontal: 20, paddingBottom: 80 },
