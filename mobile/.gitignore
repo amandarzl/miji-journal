@@ -42,4 +42,3 @@ yarn-error.*
 
 # secrets (keep the example file)
 .env.*
-!.env.example
