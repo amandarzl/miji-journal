@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet } from "react-native";
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, View } from "@/components/Themed";
@@ -212,6 +212,17 @@ export default function Home() {
             <Text style={{ marginTop: 6, fontSize: 18, fontWeight: "600", color: C.greenText }}>Make {pet.name}’s room your own</Text>
             <Text style={{ marginTop: 6, color: "#49664a" }}>Use your coins to unlock cushions, rugs and plants.</Text>
           </Pressable>
+          {/* Find My only exists on Apple devices. */}
+          {Platform.OS === "ios" ? (
+            <Pressable accessibilityRole="button" accessibilityHint="Opens the Find My app" onPress={openFindMy} style={[home.stores, { backgroundColor: CARE_COLORS.weight.bg }]}>
+              <IconTile icon="pets" bg={C.card} ink={CARE_COLORS.weight.ink} size={48} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: "700" }}>Find my pet</Text>
+                <Text style={{ color: C.inkSoft }}>See {pet.name}’s tag in Find My. For alerts, choose the tag there and turn on Notify When Left Behind.</Text>
+              </View>
+              <Icon name="next" size={20} color={C.inkSoft} />
+            </Pressable>
+          ) : null}
           <Pressable accessibilityRole="button" onPress={() => router.push("/places")} style={home.stores}>
             <IconTile icon="pin" bg={C.card} ink="#72512f" size={48} />
             <View style={{ flex: 1 }}>
@@ -227,6 +238,9 @@ export default function Home() {
     </>
   );
 }
+
+/** Opens Find My on its Items tab, where the pet's tag is. Apple does not share the tag's location with other apps. */
+const openFindMy = () => Linking.openURL("findmy://items").catch(() => Alert.alert("Couldn’t open Find My", "Open the Find My app from your Home Screen, then tap Items."));
 
 const home = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.green, paddingHorizontal: 20, paddingBottom: 80 },
