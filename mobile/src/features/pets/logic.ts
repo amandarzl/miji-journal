@@ -74,3 +74,9 @@ export function ageLabel(dateOfBirth: string | null | undefined, now: Date = new
   if (months >= 1) return `${months} ${months === 1 ? "month" : "months"}`;
   return "Under 1 month";
 }
+
+/** "Playful, nervous at the vet" -> ["Playful", "Nervous at the vet"]. The temperament field is free text; commas, semicolons and new lines separate traits. */
+export function traitsFrom(temperament: string | null | undefined): string[] {
+  const parts = (temperament ?? "").split(/[,;\n]/).map((t) => t.trim()).filter(Boolean);
+  return [...new Set(parts.map((t) => t.charAt(0).toUpperCase() + t.slice(1)))];
+}

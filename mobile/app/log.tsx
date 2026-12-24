@@ -148,7 +148,7 @@ export default function LogCare() {
               accessibilityRole="button"
               accessibilityState={{ selected: c.key === category }}
               onPress={() => pick(c.key)}
-              style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, c.key === category && { borderColor: "#2f6f55", borderWidth: 2 }]}>
+              style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, c.key === category && styles.cardSelected]}>
               <Text style={{ fontWeight: c.key === category ? "700" : "400" }}>{c.label}</Text>
             </Pressable>
           ))}

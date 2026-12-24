@@ -151,7 +151,7 @@ export default function AppointmentForm() {
             accessibilityRole="button"
             accessibilityState={{ selected: title === s }}
             onPress={() => setTitle(s)}
-            style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, title === s && { borderColor: "#2f6f55", borderWidth: 2 }]}>
+            style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, title === s && styles.cardSelected]}>
             <Text>{s}</Text>
           </Pressable>
         ))}

@@ -1,30 +1,16 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, ScrollView } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet } from "react-native";
 
 import { Text, View } from "@/components/Themed";
 import { ITEM_IMAGES, ITEM_THUMBNAILS } from "@/src/features/room/art";
-import { CATEGORIES, itemState, visibleItems, type ShopItem, type Slot } from "@/src/features/room/logic";
+import { CATEGORIES, actionLabel, itemState, visibleItems, type ShopItem, type Slot } from "@/src/features/room/logic";
 import { useRoom } from "@/src/features/room/RoomProvider";
-import { ROOM_COLORS } from "@/src/features/room/theme";
+import { Icon } from "@/src/Icon";
+import { C } from "@/src/theme";
 import { ChoiceChips, ErrorText, styles } from "@/src/ui";
 
-const { ink, cream, green, softBorder, equipped: equippedColor } = ROOM_COLORS;
-
-function ShopButton({ label, onPress, disabled, muted, wide, accessibilityLabel }: { label: string; onPress: () => void; disabled?: boolean; muted?: boolean; wide?: boolean; accessibilityLabel: string }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      disabled={disabled}
-      onPress={onPress}
-      style={[{ minHeight: 36, borderRadius: 8, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", backgroundColor: muted ? equippedColor : green }, wide && { alignSelf: "stretch" }, disabled && { opacity: 0.5 }]}>
-      <Text style={{ color: muted ? ink : "#fff", fontWeight: "800" }}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/** Bottom sheet over the room, styled like the "DECOR SHOP" bar that opens it. */
+/** Bottom sheet over the room, opened by "Customize room". */
 export default function DecorShop() {
   const { slot } = useLocalSearchParams<{ slot?: string }>();
   const { pet, shop, owned, equippedIds, error, act } = useRoom();
@@ -40,53 +26,60 @@ export default function DecorShop() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: cream }} contentContainerStyle={[styles.content, { backgroundColor: cream }]}>
-      <Text style={{ color: ink, fontSize: 18, fontWeight: "800", textAlign: "center", marginTop: 8, marginBottom: 4 }}>🏪 DECOR SHOP</Text>
-      <Text style={{ color: ink, opacity: 0.7, textAlign: "center", marginBottom: 12 }}>
+    <ScrollView style={{ backgroundColor: C.sheet }} contentContainerStyle={[styles.content, { paddingTop: 28 }]}>
+      <Text style={[styles.h2, { marginTop: 0, marginBottom: 4 }]}>Customize room</Text>
+      <Text style={[styles.muted, { marginBottom: 14 }]}>
         {pet ? `Decorate ${pet.name}’s room. ` : ""}Coins are shared across your pets.
       </Text>
       <ErrorText>{error}</ErrorText>
       <ChoiceChips
-        textColor={ink}
         options={CATEGORIES.map((c) => ({ key: c.label, label: c.label }))}
         value={CATEGORIES.find((c) => c.slot === category)?.label ?? "All"}
         onChange={(label) => setCategory(CATEGORIES.find((c) => c.label === label)?.slot ?? null)}
       />
       {message ? (
-        <Text accessibilityRole="alert" style={{ color: ink, fontWeight: "600", marginBottom: 8 }}>
+        <Text accessibilityRole="alert" style={{ color: C.greenText, fontWeight: "600", marginBottom: 12 }}>
           {message}
         </Text>
       ) : null}
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12, backgroundColor: "transparent" }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>
         {visibleItems(shop, category).map((item) => {
           const state = itemState(item, owned, equippedIds);
           const key = item.image_key ?? item.id;
           const art = ITEM_THUMBNAILS[key] ?? ITEM_IMAGES[key];
           return (
-            <View key={item.id} style={{ width: "48%", backgroundColor: cream, borderColor: softBorder, borderWidth: 2, borderRadius: 14, padding: 10 }}>
-              <Text numberOfLines={1} style={{ color: ink, fontWeight: "700" }}>
+            <View key={item.id} style={[look.item, state === "equipped" && { borderColor: "#6e936d", backgroundColor: "#eef4e9" }]}>
+              {/* Picture slot: fixed size, so cards line up whether or not the drawing exists yet. */}
+              <View style={look.picture}>{art ? <Image source={art} resizeMode="contain" style={{ width: "100%", height: "100%" }} /> : null}</View>
+              <Text numberOfLines={1} style={{ marginTop: 10, fontWeight: "600", color: C.inkSoft }}>
                 {item.name}
               </Text>
-              {/* Picture slot: fixed size, so cards line up whether or not the drawing exists yet. */}
-              <View style={{ height: 96, marginVertical: 6, alignItems: "center", justifyContent: "center", backgroundColor: "transparent" }}>
-                {art ? <Image source={art} resizeMode="contain" style={{ width: "100%", height: "100%" }} /> : null}
+              <View style={[styles.row, { minHeight: 22, gap: 4, marginTop: 2 }]}>
+                {state === "locked" ? <Icon name="coin" size={16} color="#765114" /> : null}
+                <Text style={{ fontWeight: "700", color: state === "locked" ? "#765114" : C.muted }}>
+                  {state === "locked" ? item.price : state === "equipped" ? "In room" : "Owned"}
+                </Text>
               </View>
-              {state === "locked" ? (
-                <View style={[styles.row, { justifyContent: "space-between", backgroundColor: "transparent" }]}>
-                  <Text style={{ color: ink, fontWeight: "700" }}>🪙 {item.price}</Text>
-                  <ShopButton label="BUY" disabled={working} onPress={() => press(item)} accessibilityLabel={`Buy ${item.name} for ${item.price} coins`} />
-                </View>
-              ) : state === "equipped" ? (
-                <ShopButton label="IN ROOM" muted wide disabled={working} onPress={() => press(item)} accessibilityLabel={`${item.name} is in the room. Remove it`} />
-              ) : (
-                <ShopButton label="PLACE" wide disabled={working} onPress={() => press(item)} accessibilityLabel={`Place ${item.name} in the room`} />
-              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={state === "locked" ? `Buy ${item.name} for ${item.price} coins` : `${actionLabel(state)} ${item.name}`}
+                disabled={working}
+                onPress={() => press(item)}
+                style={[look.action, state === "equipped" && { backgroundColor: C.card }, working && { opacity: 0.5 }]}>
+                <Text style={{ fontWeight: "700", color: state === "equipped" ? C.greenText : "#fff" }}>{actionLabel(state)}</Text>
+              </Pressable>
             </View>
           );
         })}
       </View>
-      {shop.length === 0 && !error ? <Text style={{ color: ink, opacity: 0.65 }}>The shop is empty. Make sure migration 006 has been run.</Text> : null}
+      {shop.length === 0 && !error ? <Text style={styles.muted}>The shop is empty. Make sure migration 006 has been run.</Text> : null}
     </ScrollView>
   );
 }
+
+const look = StyleSheet.create({
+  item: { width: "48%", padding: 12, borderRadius: 22, borderWidth: 1, borderColor: "transparent", backgroundColor: C.card },
+  picture: { height: 112, padding: 8, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#f3efe6" },
+  action: { minHeight: 44, marginTop: 8, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: C.green },
+});

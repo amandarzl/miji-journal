@@ -1,19 +1,24 @@
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useIsFocused } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, View } from "@/components/Themed";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { fetchAppointments } from "@/src/features/calendar/api";
 import type { Appointment } from "@/src/features/calendar/logic";
 import { useCare } from "@/src/features/care/useCare";
-import { CARE_CATEGORIES, amountLabel, dateKey, goalsMet, streak, totalsForDay, type GoalKey } from "@/src/features/care/logic";
+import { CARE_CATEGORIES, dateKey, duration, goalsMet, streak, totalsForDay, type GoalKey } from "@/src/features/care/logic";
 import { greetingLine, todayTimeline } from "@/src/features/home/logic";
 import { ageLabel } from "@/src/features/pets/logic";
 import { usePets } from "@/src/features/pets/PetProvider";
+import { Icon } from "@/src/Icon";
+import { SwitchPetSheet } from "@/src/features/pets/SwitchPetSheet";
 import { PetAvatar } from "@/src/PetAvatar";
+import { C, CARE_COLORS, SHADOW } from "@/src/theme";
 import { useProfile } from "@/src/features/profile/ProfileProvider";
-import { LoadError, Button, ErrorText, styles } from "@/src/ui";
+import { LoadError, Button, CoinBadge, ErrorText, IconTile, styles } from "@/src/ui";
 import { usePrefs, useTimeOf } from "@/src/features/settings/prefs";
 
 const GOAL_ROWS: { key: GoalKey; label: string; category: "walk" | "meal" | "sleep" }[] = [
@@ -22,16 +27,25 @@ const GOAL_ROWS: { key: GoalKey; label: string; category: "walk" | "meal" | "sle
   { key: "sleep", label: "Sleep", category: "sleep" },
 ];
 
+function TextLink({ title, onPress }: { title: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={home.link}>
+      <Text style={home.linkText}>{title}</Text>
+    </Pressable>
+  );
+}
 
 export default function Home() {
   const timeOf = useTimeOf();
   const { prefs } = usePrefs();
   const { profile } = useProfile();
   const { session } = useAuth();
-  const { pet, pets, select, loading: petsLoading, error: petsError, retry } = usePets();
+  const { pet, loading: petsLoading, error: petsError, retry } = usePets();
   const { logs, goals, coins, loading, error } = useCare();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [switching, setSwitching] = useState(false);
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
 
   // Appointments feed the "Today" timeline; reload whenever Home regains focus or the pet changes.
   useFocusEffect(
@@ -43,13 +57,13 @@ export default function Home() {
     }, [pet]),
   );
 
-  if (petsLoading || loading) return <ActivityIndicator style={{ marginTop: 40 }} />;
+  if (petsLoading || loading) return <ActivityIndicator color={C.green} style={{ marginTop: insets.top + 40 }} />;
 
   if (!pet && petsError) return <LoadError message={petsError} onRetry={retry} />;
 
   if (!pet) {
     return (
-      <View style={styles.screen}>
+      <View style={[styles.screen, { paddingTop: insets.top + 20 }]}>
         <Text style={styles.h1}>Welcome to miji</Text>
         <Text style={[styles.muted, { marginBottom: 12 }]}>Add your first pet to start a care journal.</Text>
         <Button title="Add a pet" onPress={() => router.push("/pet-form")} />
@@ -66,116 +80,179 @@ export default function Home() {
   const age = ageLabel(pet.date_of_birth);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.muted}>{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
-          <Text style={styles.h1}>{greetingLine(now.getHours(), profile?.full_name ?? meta?.full_name ?? meta?.name)}</Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${coins} coins, open the room`} onPress={() => router.navigate("/room")}>
-          <Text>🪙 {coins}</Text>
-        </Pressable>
-      </View>
-      <ErrorText>{error}</ErrorText>
-
-      <Pressable accessibilityRole="button" onPress={() => router.navigate("/pets")} style={[styles.card, { marginTop: 8 }]}>
-        <View style={[styles.row, { backgroundColor: "transparent" }]}>
-          <PetAvatar url={pet.avatar_url} name={pet.name} size={48} />
-          <View style={{ flex: 1, backgroundColor: "transparent" }}>
-            <Text style={{ fontWeight: "700", fontSize: 18 }}>{pet.name}</Text>
-            <Text style={styles.muted}>{[pet.breed ?? pet.species, age].filter(Boolean).join(" · ")}</Text>
+    <>
+      {focused ? <StatusBar style="light" /> : null}
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+        <View style={[home.header, { paddingTop: insets.top + 20 }]}>
+          {/* Keeps the area above the header green when the page is pulled down. */}
+          <View style={home.headerOverscroll} />
+          <View style={home.headerRingClip}>
+            <View style={home.headerRing} />
           </View>
+          <View style={{ flex: 1 }}>
+            <Text style={home.date}>{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
+            <Text style={home.greeting}>{greetingLine(now.getHours(), profile?.full_name ?? meta?.full_name ?? meta?.name)}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${coins} coins, open the room`} onPress={() => router.navigate("/room")}>
+            <CoinBadge coins={coins} />
+          </Pressable>
         </View>
-      </Pressable>
-      <Button title="Switch pet" secondary onPress={() => setSwitching(true)} />
 
-      <Text style={styles.h2}>
-        Daily care · {met} of 3 goals met · 🔥 {streak(logs)}-day streak
-      </Text>
-      {GOAL_ROWS.map(({ key, label, category }) => (
-        <Pressable
-          key={key}
-          style={styles.card}
-          accessibilityRole="button"
-          accessibilityLabel={`Log ${label}`}
-          onPress={() => router.push({ pathname: "/log", params: { category } })}>
-          <Text style={{ fontWeight: "600" }}>{label}</Text>
-          <Text>
-            {amountLabel(category, totals[key]) || "0"} of {amountLabel(category, goals[key])}
-            {totals[key] >= goals[key] ? "  ✓" : ""}
-          </Text>
-        </Pressable>
-      ))}
-      <Button title="Edit daily goals" secondary onPress={() => router.push("/goals")} />
-
-      <Text style={styles.h2}>Quick log</Text>
-      <View style={[styles.row, { flexWrap: "wrap" }]}>
-        {CARE_CATEGORIES.map((c) => (
-          <Button key={c.key} title={c.label} secondary onPress={() => router.push({ pathname: "/log", params: { category: c.key } })} />
-        ))}
-      </View>
-
-      <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <Text style={styles.h2}>Today</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.navigate("/calendar")}>
-          <Text style={{ color: "#2f6f55", fontWeight: "600" }}>See schedule</Text>
-        </Pressable>
-      </View>
-      {timeline.length === 0 && <Text style={styles.muted}>Nothing logged or scheduled for {pet.name} today.</Text>}
-      {timeline.map((entry) => (
-        <View key={entry.id} style={styles.card}>
-          <Text style={{ fontWeight: "600" }}>
-            {entry.kind === "appointment" ? "📅 " : ""}
-            {entry.title}
-          </Text>
-          <Text style={styles.muted}>
-            {timeOf(entry.at)}
-            {entry.detail ? ` · ${entry.detail}` : ""}
-          </Text>
-        </View>
-      ))}
-
-      <Pressable accessibilityRole="button" onPress={() => router.navigate("/room")} style={[styles.card, { marginTop: 12 }]}>
-        <Text style={{ fontWeight: "600" }}>{pet.name}’s room</Text>
-        <Text style={styles.muted}>Use your coins to unlock cushions, rugs and plants.</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => router.push("/places")} style={styles.card}>
-        <Text style={{ fontWeight: "600" }}>📍 Nearby pet stores</Text>
-        <Text style={styles.muted}>Find supplies and plan a store visit.</Text>
-      </Pressable>
-
-      <Modal visible={switching} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSwitching(false)}>
-        <View style={styles.screen}>
-          <Text style={styles.h1}>Switch pet</Text>
-          <Text style={[styles.muted, { marginBottom: 12 }]}>Choose whose care and room you want to see.</Text>
-          {pets.map((p) => (
-            <Pressable
-              key={p.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: p.id === pet.id }}
-              onPress={() => {
-                select(p.id);
-                setSwitching(false);
-              }}
-              style={[styles.card, p.id === pet.id && { borderColor: "#2f6f55", borderWidth: 2 }]}>
-              <Text style={{ fontWeight: "600" }}>
-                {p.name}
-                {p.id === pet.id ? "  ✓" : ""}
-              </Text>
-              <Text style={styles.muted}>{[p.breed ?? p.species, ageLabel(p.date_of_birth)].filter(Boolean).join(" · ")}</Text>
+        <View style={home.body}>
+          <View style={home.petCard}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Switch pet" onPress={() => setSwitching(true)}>
+              <PetAvatar url={pet.avatar_url} name={pet.name} size={76} radius={24} />
             </Pressable>
-          ))}
-          <Button
-            title="Add a pet"
-            secondary
-            onPress={() => {
-              setSwitching(false);
-              router.push("/pet-form");
-            }}
-          />
-          <Button title="Close" onPress={() => setSwitching(false)} />
+            <View style={{ flex: 1 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Open ${pet.name}’s profile`} onPress={() => router.navigate("/pets")} style={[styles.row, { justifyContent: "space-between" }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={home.petName}>{pet.name}</Text>
+                  <Text style={styles.muted}>{[pet.breed ?? pet.species, age].filter(Boolean).join(" · ")}</Text>
+                </View>
+                <View style={home.round}>
+                  <Icon name="next" size={20} color={C.muted} />
+                </View>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => setSwitching(true)} style={[home.link, styles.row, { gap: 4, alignSelf: "flex-start" }]}>
+                <Text style={{ color: C.greenText, fontWeight: "700" }}>Switch pet</Text>
+                <Icon name="down" size={16} color={C.greenText} />
+              </Pressable>
+            </View>
+          </View>
+          <ErrorText>{error}</ErrorText>
+
+          <Text style={home.eyebrow}>Daily care</Text>
+          <View style={home.sectionHead}>
+            <Text style={home.h2}>How {pet.name} is doing</Text>
+            <Text style={home.linkText}>{met} of 3 goals met</Text>
+          </View>
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+            {GOAL_ROWS.map(({ key, label, category }) => {
+              const current = totals[key];
+              const goal = goals[key];
+              const amount = (n: number) => (key === "meals" ? String(n) : duration(n));
+              return (
+                <Pressable
+                  key={key}
+                  style={home.metric}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Log ${label}: ${amount(current)} of ${amount(goal)}`}
+                  onPress={() => router.push({ pathname: "/log", params: { category } })}>
+                  <Text style={{ fontSize: 16, fontWeight: "700", color: C.inkSoft }}>{key === "meals" ? `${current} / ${goal}` : duration(current)}</Text>
+                  <Text style={[styles.muted, { fontSize: 13, fontWeight: "500", marginTop: 2 }]}>{label}</Text>
+                  {key === "meals" ? null : <Text style={[styles.muted, { fontSize: 12 }]}>of {duration(goal)}</Text>}
+                  <View style={{ flexGrow: 1 }} />
+                  <View style={home.track}>
+                    <View style={[home.fill, { width: `${goal > 0 ? Math.min(100, (current / goal) * 100) : 0}%` }]} />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={home.sectionHead}>
+            <Text style={styles.muted}>🔥 {streak(logs)}-day streak</Text>
+            <TextLink title="Edit daily goals" onPress={() => router.push("/goals")} />
+          </View>
+
+          <View style={[home.sectionHead, home.section]}>
+            <Text style={home.h2}>Quick log</Text>
+            <TextLink title="Add entry" onPress={() => router.push("/log")} />
+          </View>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {CARE_CATEGORIES.map((c) => (
+              <Pressable
+                key={c.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Log ${c.label}`}
+                onPress={() => router.push({ pathname: "/log", params: { category: c.key } })}
+                style={home.quick}>
+                <IconTile icon={c.key} {...CARE_COLORS[c.key]} size={40} />
+                <Text numberOfLines={1} style={[styles.muted, { fontSize: 13, fontWeight: "600" }]}>
+                  {c.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={[home.sectionHead, home.section]}>
+            <Text style={home.h2}>Today</Text>
+            <TextLink title="See schedule" onPress={() => router.navigate("/calendar")} />
+          </View>
+          <View style={home.timeline}>
+            {timeline.length === 0 && <Text style={[styles.muted, { paddingVertical: 16 }]}>Nothing logged or scheduled for {pet.name} today.</Text>}
+            {timeline.map((entry, i) => {
+              const colors = CARE_COLORS[entry.category ?? "weight"];
+              return (
+                <View key={entry.id} style={[home.event, i > 0 && { borderTopWidth: 1, borderTopColor: C.progressTrack }]}>
+                  <IconTile icon={entry.kind === "appointment" ? "calendar" : (entry.category ?? "journal")} {...colors} />
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.row}>
+                      <Text style={{ flexShrink: 1, fontWeight: "600", color: C.inkSoft }}>{entry.title}</Text>
+                      {entry.done ? (
+                        <View accessibilityLabel="Done" style={home.done}>
+                          <Icon name="check" size={11} color="#fff" />
+                        </View>
+                      ) : null}
+                    </View>
+                    {entry.detail ? (
+                      <Text numberOfLines={2} style={[styles.muted, { fontSize: 13, marginTop: 2 }]}>
+                        {entry.detail}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.muted, { fontSize: 12, fontWeight: "600" }]}>{timeOf(entry.at)}</Text>
+                </View>
+              );
+            })}
+          </View>
+
+          <Pressable accessibilityRole="button" onPress={() => router.navigate("/room")} style={home.roomCard}>
+            <View style={home.roomCircle} />
+            <Text style={[home.eyebrow, { marginTop: 0, color: "#49664a" }]}>{pet.name}’s room</Text>
+            <Text style={{ marginTop: 6, fontSize: 18, fontWeight: "600", color: C.greenText }}>Make {pet.name}’s room your own</Text>
+            <Text style={{ marginTop: 6, color: "#49664a" }}>Use your coins to unlock cushions, rugs and plants.</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/places")} style={home.stores}>
+            <IconTile icon="pin" bg={C.card} ink="#72512f" size={48} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: "700" }}>Nearby pet stores</Text>
+              <Text style={{ color: C.sandInk }}>Find supplies and plan a store visit.</Text>
+            </View>
+            <Icon name="next" size={20} color={C.sandInk} />
+          </Pressable>
         </View>
-      </Modal>
-    </ScrollView>
+      </ScrollView>
+
+      <SwitchPetSheet visible={switching} onClose={() => setSwitching(false)} />
+    </>
   );
 }
+
+const home = StyleSheet.create({
+  header: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.green, paddingHorizontal: 20, paddingBottom: 80 },
+  headerOverscroll: { position: "absolute", left: 0, right: 0, top: -800, height: 801, backgroundColor: C.green },
+  headerRingClip: { ...StyleSheet.absoluteFill, overflow: "hidden" },
+  headerRing: { position: "absolute", top: -64, right: -64, width: 224, height: 224, borderRadius: 112, borderWidth: 38, borderColor: "rgba(255, 255, 255, 0.05)" },
+  date: { fontSize: 13, fontWeight: "500", letterSpacing: 0.4, textTransform: "uppercase", color: C.mint },
+  greeting: { marginTop: 4, fontSize: 27, fontWeight: "600", letterSpacing: -1, color: "#fff" },
+  body: { marginTop: -56, paddingHorizontal: 20 },
+  petCard: { flexDirection: "row", alignItems: "center", gap: 16, padding: 16, borderRadius: 28, backgroundColor: C.card, ...SHADOW.raised },
+  petName: { fontSize: 22, fontWeight: "600", letterSpacing: -0.6 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#f2f3ef" },
+  eyebrow: { marginTop: 28, fontSize: 12, fontWeight: "600", letterSpacing: 1.6, textTransform: "uppercase", color: C.muted },
+  sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  section: { marginTop: 16, marginBottom: 6 },
+  h2: { flexShrink: 1, fontSize: 20, fontWeight: "600", letterSpacing: -0.5 },
+  link: { minHeight: 44, justifyContent: "center" },
+  linkText: { fontWeight: "600", color: C.link },
+  metric: { flex: 1, padding: 12, borderRadius: 20, backgroundColor: C.card, ...SHADOW.soft },
+  track: { marginTop: 12, height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: C.progressTrack },
+  fill: { height: 6, borderRadius: 3, backgroundColor: C.progress },
+  quick: { flex: 1, alignItems: "center", gap: 8, paddingVertical: 14, borderRadius: 16, backgroundColor: C.card, ...SHADOW.soft },
+  timeline: { paddingHorizontal: 16, borderRadius: 24, backgroundColor: C.card, ...SHADOW.soft },
+  event: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16 },
+  done: { width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "#4e765f" },
+  roomCard: { marginTop: 28, padding: 20, borderRadius: 24, overflow: "hidden", backgroundColor: "#e5edda" },
+  roomCircle: { position: "absolute", right: -32, bottom: -48, width: 128, height: 128, borderRadius: 64, backgroundColor: "rgba(183, 210, 154, 0.4)" },
+  stores: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 16, borderRadius: 24, backgroundColor: C.sand },
+});

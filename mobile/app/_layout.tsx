@@ -1,11 +1,15 @@
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import 'react-native-reanimated';
 
 import { IntroSplash } from '@/components/IntroSplash';
-import { useColorScheme } from '@/components/useColorScheme';
 import { AuthProvider, useAuth } from '@/src/features/auth/AuthProvider';
 import '@/src/features/calendar/reminders'; // registers the foreground notification handler
 import { useReminderSync } from '@/src/features/calendar/useReminderSync';
@@ -13,6 +17,12 @@ import { PetProvider } from '@/src/features/pets/PetProvider';
 import { RoomProvider } from '@/src/features/room/RoomProvider';
 import { ProfileProvider, useProfile } from '@/src/features/profile/ProfileProvider';
 import { PrefsProvider } from '@/src/features/settings/prefs';
+import { C, fontFor } from '@/src/theme';
+
+const theme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, primary: C.green, background: C.screen, card: C.screen, text: C.ink, border: C.line },
+};
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -27,6 +37,10 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
   });
 
   // Expo Router uses Error Boundaries to catch errors in the navigation tree.
@@ -63,7 +77,6 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
   const { session, loading } = useAuth();
   const { onboarded, loading: profileLoading } = useProfile();
   useReminderSync();
@@ -89,11 +102,10 @@ function RootLayoutNav() {
 
   if (loading || (session && profileLoading)) return null;
 
-  const theme = colorScheme === 'dark' ? DarkTheme : DefaultTheme;
-
   return (
     <ThemeProvider value={theme}>
-      <Stack>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: fontFor('600') } }}>
         {/* First-time users: setup is a real page of its own; the Home tabs do not exist until it is finished. */}
         <Stack.Protected guard={!!session && !onboarded}>
           <Stack.Screen name="onboarding" options={{ title: "Welcome to miji", headerBackVisible: false, gestureEnabled: false }} />
@@ -118,7 +130,7 @@ function RootLayoutNav() {
           <Stack.Screen name="privacy" options={{ presentation: "modal", title: "Privacy policy" }} />
         </Stack.Protected>
         <Stack.Protected guard={!session}>
-          <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
+          <Stack.Screen name="sign-in" options={{ title: "Sign in", headerShown: false }} />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

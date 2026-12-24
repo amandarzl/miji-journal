@@ -9,7 +9,9 @@ import { getUserLocation } from "@/src/features/places/location";
 import { appleMapsUrl, formatDistance, googleMapsUrl, kindLabel, telUrl, type PlaceKind, type PlaceWithDistance } from "@/src/features/places/logic";
 import PlacesMap from "@/src/features/places/PlacesMap";
 import { setPickedPlace } from "@/src/features/places/picker";
-import { Button, ErrorText, styles } from "@/src/ui";
+import type { IconName } from "@/src/Icon";
+import { C, CARE_COLORS } from "@/src/theme";
+import { Button, ErrorText, IconTile, styles } from "@/src/ui";
 
 type State =
   | { phase: "locating" }
@@ -24,6 +26,12 @@ const FILTERS: { label: string; kind: PlaceKind | null }[] = [
   { label: "Groomers", kind: "groomer" },
   { label: "Vets", kind: "vet" },
 ];
+
+const KIND_LOOK: Record<PlaceKind, { icon: IconName; bg: string; ink: string }> = {
+  pet_store: { icon: "store", ...CARE_COLORS.walk },
+  groomer: { icon: "groomer", ...CARE_COLORS.sleep },
+  vet: { icon: "health", ...CARE_COLORS.health },
+};
 
 const openSystemMaps = (url: string) => Linking.openURL(url).catch(() => {});
 const searchUrl = () =>
@@ -81,7 +89,7 @@ export default function PlacesScreen() {
   if (state.phase === "locating" || state.phase === "loading") {
     return (
       <View style={[styles.screen, { justifyContent: "center", alignItems: "center" }]}>
-        <ActivityIndicator />
+        <ActivityIndicator color={C.green} />
         <Text style={[styles.muted, { marginTop: 12, marginBottom: 12, textAlign: "center" }]}>
           {state.phase === "locating" ? "Finding your location…" : "Looking for pet stores, groomers and vets nearby…"}
         </Text>
@@ -138,7 +146,7 @@ export default function PlacesScreen() {
             accessibilityRole="button"
             accessibilityState={{ selected: filter === f.kind }}
             onPress={() => setFilter(f.kind)}
-            style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, filter === f.kind && { borderColor: "#2f6f55", borderWidth: 2 }]}>
+            style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, filter === f.kind && styles.cardSelected]}>
             <Text>{f.label}</Text>
           </Pressable>
         ))}
@@ -156,12 +164,16 @@ export default function PlacesScreen() {
           accessibilityRole="button"
           accessibilityState={{ selected: p.id === selected?.id }}
           onPress={() => setSelectedId(p.id)}
-          style={[styles.card, p.id === selected?.id && { borderColor: "#2f6f55", borderWidth: 2 }]}>
-          <Text style={{ fontWeight: "600" }}>{p.name}</Text>
-          <Text style={styles.muted}>
-            {kindLabel(p.kind)} · {formatDistance(p.distanceM)}
-            {p.address ? ` · ${p.address}` : ""}
-          </Text>
+          style={[styles.card, styles.row, { gap: 12 }, p.id === selected?.id && styles.cardSelected]}>
+          <IconTile {...KIND_LOOK[p.kind]} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: "700" }}>{p.name}</Text>
+            <Text style={styles.muted}>
+              {kindLabel(p.kind)}
+              {p.address ? ` · ${p.address}` : ""}
+            </Text>
+          </View>
+          <Text style={{ fontWeight: "700", color: "#435b4c" }}>{formatDistance(p.distanceM)}</Text>
         </Pressable>
       ))}
 

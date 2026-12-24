@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView } from "react-native";
+import { Pressable, ScrollView, StyleSheet } from "react-native";
 
 import { Text, View } from "@/components/Themed";
 import { fetchAppointments } from "@/src/features/calendar/api";
@@ -9,36 +9,46 @@ import { appointmentsOn, daysInMonthGrid, upcomingAppointments, type Appointment
 import { dateKey } from "@/src/features/care/logic";
 import { openInMaps } from "@/src/features/places/openInMaps";
 import { usePets } from "@/src/features/pets/PetProvider";
-import { Button, ErrorText, LoadError, styles } from "@/src/ui";
+import { Button, ErrorText, IconButton, IconTile, LoadError, NoPet, PageHeader, styles } from "@/src/ui";
+import { C, SHADOW } from "@/src/theme";
 import { useTimeOf } from "@/src/features/settings/prefs";
 
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
-/** Tap opens the details modal (read, edit, complete, cancel, delete). */
-function AppointmentCard({ a }: { a: Appointment }) {
+/** Tap opens the details modal (read, edit, complete, cancel, delete). `soon` is the "Coming up" look, which also shows the day. */
+function AppointmentCard({ a, soon }: { a: Appointment; soon?: boolean }) {
   const timeOf = useTimeOf();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${a.title}, ${timeOf(a.start_time)}. Open details`}
       onPress={() => router.push({ pathname: "/appointment-details", params: { id: a.id } })}
-      style={[styles.card, a.status !== "scheduled" && { opacity: 0.6 }]}>
-      <Text style={{ fontWeight: "600" }}>
-        {a.title}
-        {a.status === "completed" ? "  ✓ done" : a.status === "cancelled" ? "  (cancelled)" : ""}
-      </Text>
-      <Text style={styles.muted}>{timeOf(a.start_time)}</Text>
-      {a.place_name ? (
-        <Text>
-          📍 {a.place_name}
-          {a.place_address ? ` · ${a.place_address}` : ""}
+      style={[cal.item, { backgroundColor: soon ? C.sand : C.pill }, a.status !== "scheduled" && { opacity: 0.7 }]}>
+      <IconTile icon={a.status === "completed" ? "check" : a.place_name ? "pin" : "calendar"} bg="rgba(255, 255, 255, 0.7)" ink={soon ? "#a46832" : C.greenText} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: "600" }}>
+          {a.title}
+          {a.status === "completed" ? " (done)" : a.status === "cancelled" ? " (cancelled)" : ""}
         </Text>
-      ) : null}
-      {a.place_lat != null && a.place_lon != null ? (
-        <View style={{ alignItems: "flex-start" }}>
-          <Button title="Open in Maps" secondary onPress={() => openInMaps({ lat: a.place_lat!, lon: a.place_lon!, name: a.place_name ?? undefined, address: a.place_address ?? undefined })} />
-        </View>
-      ) : null}
+        <Text style={{ marginTop: 2, color: soon ? C.sandInk : "#435b4c" }}>
+          {soon ? `${dayOf(a.start_time)} · ` : ""}
+          {timeOf(a.start_time)}
+        </Text>
+        {a.place_name ? (
+          <Text style={{ color: soon ? C.sandInk : "#435b4c" }}>
+            {a.place_name}
+            {a.place_address ? ` · ${a.place_address}` : ""}
+          </Text>
+        ) : null}
+        {a.place_lat != null && a.place_lon != null ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => openInMaps({ lat: a.place_lat!, lon: a.place_lon!, name: a.place_name ?? undefined, address: a.place_address ?? undefined })}
+            style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+            <Text style={{ fontWeight: "700", color: C.greenText }}>Open in Maps</Text>
+          </Pressable>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -74,79 +84,87 @@ export default function CalendarScreen() {
   if (!pet && petsError) return <LoadError message={petsError} onRetry={retry} />;
 
   if (!pet) {
-    return (
-      <View style={styles.screen}>
-        <Text>Add a pet first.</Text>
-      </View>
-    );
+    return <NoPet title="Calendar" message="Add a pet to plan their care." onAdd={() => router.push("/pet-form")} />;
   }
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const marked = new Set(items.filter((a) => a.status !== "cancelled").map((a) => dateKey(new Date(a.start_time))));
   const dayItems = appointmentsOn(items, selected);
+  const count = dayItems.filter((a) => a.status !== "cancelled").length;
+  const today = dateKey(new Date());
   const upcoming = upcomingAppointments(items);
   const shift = (n: number) => setCursor(new Date(year, month + n, 1));
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <Text style={styles.h1}>{pet.name}’s calendar</Text>
-        <Button title="Pet stores" secondary onPress={() => router.push("/places")} />
-      </View>
+      <PageHeader eyebrow={`${pet.name}’s care plan`} title="Calendar" action={<Button title="Pet stores" secondary onPress={() => router.push("/places")} />} />
       <ErrorText>{error}</ErrorText>
-      <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <Button title="‹" secondary onPress={() => shift(-1)} />
-        <Text style={{ fontWeight: "700" }}>{cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</Text>
-        <Button title="›" secondary onPress={() => shift(1)} />
-      </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-          <Text key={i} style={{ width: "14.28%", textAlign: "center", fontWeight: "700" }}>
-            {d}
-          </Text>
-        ))}
-        {daysInMonthGrid(year, month).map((day, i) => {
-          if (day === null) return <View key={`b${i}`} style={{ width: "14.28%", height: 44 }} />;
-          const key = dateKey(new Date(year, month, day));
-          const isSel = key === selected;
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityLabel={`${key}${marked.has(key) ? ", has appointments" : ""}`}
-              accessibilityState={{ selected: isSel }}
-              onPress={() => setSelected(key)}
-              style={{ width: "14.28%", height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: isSel ? "#2f6f55" : "transparent" }}>
-              <Text style={{ color: isSel ? "#fff" : undefined }}>{day}</Text>
-              {marked.has(key) && <Text style={{ fontSize: 8, color: isSel ? "#fff" : "#2f6f55" }}>●</Text>}
-            </Pressable>
-          );
-        })}
+      <View style={cal.month}>
+        <View style={[styles.row, { justifyContent: "space-between", marginBottom: 4 }]}>
+          <IconButton icon="back" label="Previous month" onPress={() => shift(-1)} />
+          <Text style={{ fontSize: 16, fontWeight: "700" }}>{cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</Text>
+          <IconButton icon="next" label="Next month" onPress={() => shift(1)} />
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 4 }}>
+          {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+            <Text key={i} style={[styles.muted, { width: "14.28%", textAlign: "center", fontWeight: "700", marginBottom: 4 }]}>
+              {d}
+            </Text>
+          ))}
+          {daysInMonthGrid(year, month).map((day, i) => {
+            if (day === null) return <View key={`b${i}`} style={{ width: "14.28%", height: 44 }} />;
+            const key = dateKey(new Date(year, month, day));
+            const isSel = key === selected;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityLabel={`${key}${key === today ? ", today" : ""}${marked.has(key) ? ", has appointments" : ""}`}
+                accessibilityState={{ selected: isSel }}
+                onPress={() => setSelected(key)}
+                style={{ width: "14.28%", height: 44, alignItems: "center", justifyContent: "center" }}>
+                <View style={[cal.day, key === today && { backgroundColor: C.pill }, isSel && { backgroundColor: C.green }]}>
+                  <Text style={{ color: isSel ? "#fff" : C.muted, fontWeight: isSel || key === today ? "700" : "400" }}>{day}</Text>
+                  {marked.has(key) ? <View style={[cal.mark, { backgroundColor: isSel ? C.coin : "#855521" }]} /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
-      <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <Text style={styles.h2}>{new Date(`${selected}T12:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
-        <Text style={styles.muted}>
-          {dayItems.filter((a) => a.status !== "cancelled").length} {dayItems.filter((a) => a.status !== "cancelled").length === 1 ? "item" : "items"}
-        </Text>
+      <View style={[styles.row, { justifyContent: "space-between", marginTop: 24, marginBottom: 12 }]}>
+        <Text style={[styles.h2, { flexShrink: 1, marginTop: 0, marginBottom: 0 }]}>{new Date(`${selected}T12:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
+        <View style={cal.count}>
+          <Text style={{ fontWeight: "700", color: C.greenText }}>
+            {count} {count === 1 ? "item" : "items"}
+          </Text>
+        </View>
       </View>
-      {dayItems.length === 0 && <Text style={styles.muted}>Nothing scheduled.</Text>}
+      {dayItems.length === 0 && (
+        <View style={styles.card}>
+          <Text style={styles.muted}>Nothing scheduled for {pet.name} on this day.</Text>
+        </View>
+      )}
       {dayItems.map((a) => (
         <AppointmentCard key={a.id} a={a} />
       ))}
       <Button title="Add appointment" onPress={() => router.push({ pathname: "/appointment", params: { date: selected } })} />
 
-      <Text style={styles.h2}>Coming up</Text>
+      <Text style={[styles.h2, { marginTop: 24, marginBottom: 12 }]}>Coming up</Text>
       {upcoming.length === 0 ? <Text style={styles.muted}>No upcoming appointments for {pet.name}.</Text> : null}
-      {upcoming.map((a, i) => (
-        <View key={a.id}>
-          {i === 0 || dateKey(new Date(upcoming[i - 1].start_time)) !== dateKey(new Date(a.start_time)) ? (
-            <Text style={styles.muted}>{dayOf(a.start_time)}</Text>
-          ) : null}
-          <AppointmentCard a={a} />
-        </View>
+      {upcoming.map((a) => (
+        <AppointmentCard key={a.id} a={a} soon />
       ))}
     </ScrollView>
   );
 }
+
+const cal = StyleSheet.create({
+  month: { padding: 10, borderRadius: 24, backgroundColor: C.card, ...SHADOW.soft },
+  day: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  mark: { position: "absolute", bottom: 4, width: 6, height: 6, borderRadius: 3 },
+  count: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, backgroundColor: "#e8f0df" },
+  item: { flexDirection: "row", gap: 12, padding: 14, borderRadius: 22, marginBottom: 10 },
+});

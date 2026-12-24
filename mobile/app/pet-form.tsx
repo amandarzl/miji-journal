@@ -136,13 +136,13 @@ export default function PetForm() {
             accessibilityRole="button"
             accessibilityState={{ selected: rabies === o.key }}
             onPress={() => setRabies(rabies === o.key ? null : o.key)}
-            style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, rabies === o.key && { borderColor: "#2f6f55", borderWidth: 2 }]}>
+            style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, rabies === o.key && styles.cardSelected]}>
             <Text>{o.label}</Text>
           </Pressable>
         ))}
       </View>
       <DateField label="Last rabies vaccination (optional)" value={rabiesDate} onChange={setRabiesDate} optional maximumDate={new Date()} />
-      <Field label="Temperament (optional)" value={temperament} onChangeText={setTemperament} placeholder="Nervous at the vet, friendly with dogs…" maxLength={200} />
+      <Field label="Personality traits (optional, separate with commas)" value={temperament} onChangeText={setTemperament} placeholder="Playful, friendly with dogs, nervous at the vet" maxLength={200} />
       <Field label="Medical notes (optional)" value={notes} onChangeText={setNotes} multiline style={{ minHeight: 80, paddingTop: 10 }} />
       <ErrorText>{error}</ErrorText>
       <Button title={busy ? "Saving…" : "Save pet"} disabled={busy} onPress={save} />
