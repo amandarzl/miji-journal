@@ -93,6 +93,7 @@ CREATE TABLE public.pets (
   owner_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   species TEXT NOT NULL,
+  gender TEXT CONSTRAINT pets_gender_check CHECK (gender IS NULL OR gender IN ('male', 'female')),
   breed TEXT,
   date_of_birth DATE,
   weight_kg NUMERIC(5, 2),

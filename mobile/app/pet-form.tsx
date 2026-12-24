@@ -8,7 +8,7 @@ import { removePetPhotoFile, pickAndUploadPetPhoto } from "@/src/features/pets/p
 import { PetAvatar } from "@/src/PetAvatar";
 
 import { Text, View } from "@/components/Themed";
-import { RABIES_OPTIONS, validateRabiesDate } from "@/src/features/pets/logic";
+import { GENDER_OPTIONS, RABIES_OPTIONS, validateRabiesDate } from "@/src/features/pets/logic";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { DateField } from "@/src/DateField";
 import { parseWeightInput, weightInputValue } from "@/src/features/settings/logic";
@@ -28,6 +28,7 @@ export default function PetForm() {
 
   const [name, setName] = useState(existing?.name ?? "");
   const [species, setSpecies] = useState(existing?.species ?? "");
+  const [gender, setGender] = useState<string | null>(existing?.gender ?? null);
   const [breed, setBreed] = useState(existing?.breed ?? "");
   const [dob, setDob] = useState(existing?.date_of_birth ?? "");
   const [weight, setWeight] = useState(weightInputValue(existing?.weight_kg, prefs.weightUnit));
@@ -91,6 +92,8 @@ export default function PetForm() {
     const input = {
       name: name.trim(),
       species: species.trim(),
+      // Only sent when changed, so saving a pet still works on a database without the gender column (migration 012).
+      ...(gender !== (existing?.gender ?? null) ? { gender } : {}),
       breed: breed.trim() || null,
       date_of_birth: dob.trim() || null,
       weight_kg: kg,
@@ -122,6 +125,19 @@ export default function PetForm() {
       ) : null}
       <Field label="Name" value={name} onChangeText={setName} />
       <Field label="Species" value={species} onChangeText={setSpecies} placeholder="Dog, Cat…" />
+      <Text style={styles.label}>Gender (optional)</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        {GENDER_OPTIONS.map((o) => (
+          <Pressable
+            key={o.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: gender === o.key }}
+            onPress={() => setGender(gender === o.key ? null : o.key)}
+            style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, gender === o.key && styles.cardSelected]}>
+            <Text>{o.label}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Field label="Breed (optional)" value={breed} onChangeText={setBreed} />
       <DateField label="Birthday (optional)" value={dob} onChange={setDob} optional maximumDate={new Date()} />
       <Field label={`Weight in ${prefs.weightUnit} (optional)`} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" />

@@ -8,6 +8,7 @@ export type Pet = {
   owner_id: string;
   name: string;
   species: string;
+  gender?: string | null; // missing until migration 012 has been run
   breed: string | null;
   date_of_birth: string | null;
   weight_kg: number | null;
@@ -24,6 +25,7 @@ export type Pet = {
 export type PetInput = {
   name: string;
   species: string;
+  gender?: string | null;
   breed?: string | null;
   date_of_birth?: string | null;
   weight_kg?: number | null;

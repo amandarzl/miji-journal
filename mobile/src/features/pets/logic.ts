@@ -27,6 +27,18 @@ export function rabiesLabel(status: string | null | undefined, date: string | nu
   return base ? (when ? `${base} (${when})` : base) : `Last vaccinated ${when}`;
 }
 
+export type Gender = "male" | "female";
+export const GENDER_OPTIONS: { key: Gender; label: string; pronouns: string }[] = [
+  { key: "male", label: "Male", pronouns: "He/Him" },
+  { key: "female", label: "Female", pronouns: "She/Her" },
+];
+
+/** The line under the name on the passport: "He/Him · Persian". Uses the species when there is no breed, and leaves out a gender that is not recorded. */
+export function passportSubtitle(pet: { gender?: string | null; breed: string | null; species: string }): string {
+  const pronouns = GENDER_OPTIONS.find((o) => o.key === pet.gender)?.pronouns;
+  return [pronouns, pet.breed || pet.species].filter(Boolean).join(" · ");
+}
+
 type PetDetails = {
   species: string;
   breed: string | null;

@@ -4,7 +4,7 @@ import { Alert, BackHandler, Pressable, ScrollView, StyleSheet } from "react-nat
 
 import { Text, View } from "@/components/Themed";
 import { firstName } from "@/src/features/home/logic";
-import { ageLabel, petDetailRows, traitsFrom } from "@/src/features/pets/logic";
+import { ageLabel, passportSubtitle, petDetailRows, traitsFrom } from "@/src/features/pets/logic";
 import { PAPER, PetPassport, type PassportAction, type PassportTab } from "@/src/features/pets/PetPassport";
 import { usePets, type Pet } from "@/src/features/pets/PetProvider";
 import { pickAndUploadPetPhoto } from "@/src/features/pets/photo";
@@ -88,7 +88,6 @@ function PetProfile({ pet }: { pet: Pet }) {
     setBeforeEdit(JSON.stringify(pet));
     router.push({ pathname: "/pet-form", params: { id: pet.id } });
   };
-  const subtitle = [pet.breed ?? pet.species, age ? `${age} old` : null].filter(Boolean).join(" · ");
   const addPhoto = async () => {
     if (!session) return;
     setPhotoBusy(true);
@@ -112,7 +111,7 @@ function PetProfile({ pet }: { pet: Pet }) {
       {menu ? <Pressable accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={look.backdrop} /> : null}
       <PetPassport
         pet={pet}
-        subtitle={subtitle}
+        subtitle={passportSubtitle(pet)}
         onAddPhoto={mine ? addPhoto : undefined}
         photoBusy={photoBusy}
         rows={rows}
