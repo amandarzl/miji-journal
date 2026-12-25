@@ -8,6 +8,7 @@ import { ROLE_OPTIONS, useProfile, type Role } from "@/src/features/profile/Prof
 import { REMINDER_OPTIONS, reminderKey, type TimeFormat, type WeightUnit } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
 import { usePets } from "@/src/features/pets/PetProvider";
+import { removeMomentFiles } from "@/src/features/moments/api";
 import { removeAllMyPhotos } from "@/src/features/pets/photo";
 import { clearLocalData } from "@/src/features/places/cache";
 import { supabase } from "@/src/lib/supabase";
@@ -25,7 +26,7 @@ const TIME_OPTIONS: { key: TimeFormat; label: string }[] = [
 export default function Settings() {
   const { profile, updateProfile } = useProfile();
   const { prefs, setPrefs } = usePrefs();
-  const { pet } = usePets();
+  const { pet, pets } = usePets();
   const [name, setName] = useState(profile?.full_name ?? "");
   const [role, setRole] = useState<Role>(profile?.role ?? "owner");
   const [saved, setSaved] = useState("");
@@ -56,7 +57,7 @@ export default function Settings() {
   const deleteAccount = () =>
     Alert.alert(
       "Delete your account?",
-      "This permanently deletes your account and every pet you own, with all their entries, appointments, photos and room items, for everyone they are shared with. Pets shared with you stay with their owners. It can’t be undone.",
+      "This permanently deletes your account and every pet you own, with all their entries, appointments and photos, for everyone they are shared with. Pets shared with you stay with their owners. It can’t be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -71,7 +72,10 @@ export default function Settings() {
                 onPress: async () => {
                   setError("");
                   const userId = profile?.id;
-                  if (userId) await removeAllMyPhotos(userId);
+                  if (userId) {
+                    await removeMomentFiles(pets.filter((p) => p.owner_id === userId).map((p) => p.id));
+                    await removeAllMyPhotos(userId);
+                  }
                   const { error: failure } = await supabase.rpc("delete_my_account");
                   if (failure) return setError(failure.message);
                   await cancelAllReminders().catch(() => {});

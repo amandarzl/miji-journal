@@ -1,4 +1,4 @@
--- 010: first-run setup flag.
+-- 009: first-run setup flag.
 --   profiles.onboarded_at : when the user finished (or skipped through) the setup screens; NULL = show setup.
 -- Every profile that exists when this first runs is marked as already set up, so current users go straight to Home.
 -- (Adding a column with DEFAULT now() fills the existing rows once; dropping the default makes new sign-ups NULL.)

@@ -18,7 +18,7 @@ import { SwitchPetSheet } from "@/src/features/pets/SwitchPetSheet";
 import { PetAvatar } from "@/src/PetAvatar";
 import { C, CARE_COLORS, SHADOW } from "@/src/theme";
 import { useProfile } from "@/src/features/profile/ProfileProvider";
-import { LoadError, Button, CoinBadge, ErrorText, IconTile, styles } from "@/src/ui";
+import { LoadError, Button, ErrorText, IconTile, styles } from "@/src/ui";
 import { usePrefs, useTimeOf } from "@/src/features/settings/prefs";
 
 const GOAL_ROWS: { key: GoalKey; label: string; category: "walk" | "meal" | "sleep" }[] = [
@@ -41,7 +41,7 @@ export default function Home() {
   const { profile } = useProfile();
   const { session } = useAuth();
   const { pet, loading: petsLoading, error: petsError, retry } = usePets();
-  const { logs, goals, coins, loading, error } = useCare();
+  const { logs, goals, loading, error } = useCare();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [switching, setSwitching] = useState(false);
   const insets = useSafeAreaInsets();
@@ -65,7 +65,7 @@ export default function Home() {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + 20 }]}>
         <Text style={styles.h1}>Welcome to miji</Text>
-        <Text style={[styles.muted, { marginBottom: 12 }]}>Add your first pet to start a care journal.</Text>
+        <Text style={[styles.muted, { marginBottom: 12 }]}>Add your first pet to start their journal.</Text>
         <Button title="Add a pet" onPress={() => router.push("/pet-form")} />
         <Button title="Settings" secondary onPress={() => router.push("/settings")} />
       </View>
@@ -94,9 +94,6 @@ export default function Home() {
             <Text style={home.date}>{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
             <Text style={home.greeting}>{greetingLine(now.getHours(), profile?.full_name ?? meta?.full_name ?? meta?.name)}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${coins} coins, open the room`} onPress={() => router.navigate("/room")}>
-            <CoinBadge coins={coins} />
-          </Pressable>
         </View>
 
         <View style={home.body}>
@@ -185,7 +182,7 @@ export default function Home() {
               const colors = CARE_COLORS[entry.category ?? "weight"];
               return (
                 <View key={entry.id} style={[home.event, i > 0 && { borderTopWidth: 1, borderTopColor: C.progressTrack }]}>
-                  <IconTile icon={entry.kind === "appointment" ? "calendar" : (entry.category ?? "journal")} {...colors} />
+                  <IconTile icon={entry.kind === "appointment" ? "calendar" : (entry.category ?? "care")} {...colors} />
                   <View style={{ flex: 1 }}>
                     <View style={styles.row}>
                       <Text style={{ flexShrink: 1, fontWeight: "600", color: C.inkSoft }}>{entry.title}</Text>
@@ -207,12 +204,6 @@ export default function Home() {
             })}
           </View>
 
-          <Pressable accessibilityRole="button" onPress={() => router.navigate("/room")} style={home.roomCard}>
-            <View style={home.roomCircle} />
-            <Text style={[home.eyebrow, { marginTop: 0, color: "#49664a" }]}>{pet.name}’s room</Text>
-            <Text style={{ marginTop: 6, fontSize: 18, fontWeight: "600", color: C.greenText }}>Make {pet.name}’s room your own</Text>
-            <Text style={{ marginTop: 6, color: "#49664a" }}>Use {pet.name}’s coins to unlock cushions, rugs and plants.</Text>
-          </Pressable>
           {TAG_FINDER ? (
             <Pressable accessibilityRole="button" accessibilityHint={TAG_FINDER.hint} onPress={openTagFinder} style={[home.stores, { backgroundColor: CARE_COLORS.weight.bg }]}>
               <IconTile icon="pets" bg={C.card} ink={CARE_COLORS.weight.ink} size={48} />
@@ -285,7 +276,5 @@ const home = StyleSheet.create({
   timeline: { paddingHorizontal: 16, borderRadius: 24, backgroundColor: C.card, ...SHADOW.soft },
   event: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16 },
   done: { width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "#4e765f" },
-  roomCard: { marginTop: 28, padding: 20, borderRadius: 24, overflow: "hidden", backgroundColor: "#e5edda" },
-  roomCircle: { position: "absolute", right: -32, bottom: -48, width: 128, height: 128, borderRadius: 64, backgroundColor: "rgba(183, 210, 154, 0.4)" },
   stores: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 16, borderRadius: 24, backgroundColor: C.sand },
 });

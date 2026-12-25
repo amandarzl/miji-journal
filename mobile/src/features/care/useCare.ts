@@ -3,15 +3,14 @@ import { useCallback, useState } from "react";
 
 import { usePets } from "@/src/features/pets/PetProvider";
 
-import { fetchCoinBalance, fetchGoals, fetchLogs } from "./api";
+import { fetchGoals, fetchLogs } from "./api";
 import { DEFAULT_GOALS, type CareLog, type Goals } from "./logic";
 
-/** Loads the selected pet's logs, goals and coin balance; reloads whenever the screen regains focus. */
+/** Loads the selected pet's logs and goals; reloads whenever the screen regains focus. */
 export function useCare() {
   const { pet } = usePets();
   const [logs, setLogs] = useState<CareLog[]>([]);
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
-  const [coins, setCoins] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -22,10 +21,9 @@ export function useCare() {
       return;
     }
     try {
-      const [l, g, c] = await Promise.all([fetchLogs(pet.id), fetchGoals(pet.id), fetchCoinBalance(pet.id)]);
+      const [l, g] = await Promise.all([fetchLogs(pet.id), fetchGoals(pet.id)]);
       setLogs(l);
       setGoals(g);
-      setCoins(c);
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load data.");
@@ -40,5 +38,5 @@ export function useCare() {
     }, [reload]),
   );
 
-  return { logs, goals, coins, loading, error, reload };
+  return { logs, goals, loading, error, reload };
 }

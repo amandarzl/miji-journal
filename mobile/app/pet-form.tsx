@@ -10,7 +10,7 @@ import { PetAvatar } from "@/src/PetAvatar";
 import { Text, View } from "@/components/Themed";
 import { GENDER_OPTIONS, RABIES_OPTIONS, validateRabiesDate } from "@/src/features/pets/logic";
 import { usePets } from "@/src/features/pets/PetProvider";
-import { KIND_OPTIONS, kindOf, type PetKind } from "@/src/features/room/look";
+import { KIND_OPTIONS, kindOf, type PetKind } from "@/src/features/pets/kinds";
 import { DateField } from "@/src/DateField";
 import { parseWeightInput, weightInputValue } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
@@ -94,7 +94,7 @@ export default function PetForm() {
     const input = {
       name: name.trim(),
       species: species.trim(),
-      // Only sent when changed, so saving a pet still works on a database without the gender column (migration 012).
+      // Only sent when changed, so saving a pet still works on a database without the gender column (migration 011).
       ...(gender !== (existing?.gender ?? null) ? { gender } : {}),
       breed: breed.trim() || null,
       date_of_birth: dob.trim() || null,

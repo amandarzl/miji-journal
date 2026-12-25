@@ -41,7 +41,7 @@ export async function fetchLog(id: string): Promise<CareLog | null> {
   return (data as CareLog | null) ?? null;
 }
 
-/** Change the amount and note of an entry. The category and time stay as logged. Coins are only awarded when an entry is created. */
+/** Change the amount and note of an entry. The category and time stay as logged. */
 export async function updateLog(id: string, input: { amount: number | null; notes: string }): Promise<string | null> {
   const { data, error } = await supabase.from("care_logs").update({ amount: input.amount, notes: input.notes.trim() || null }).eq("id", id).select("id");
   if (error) return error.message;
@@ -70,11 +70,4 @@ export async function saveGoals(petId: string, goals: Goals): Promise<string | n
     updated_at: new Date().toISOString(),
   });
   return error ? error.message : null;
-}
-
-/** The pet's own coins, shared by everyone who cares for it. */
-export async function fetchCoinBalance(petId: string): Promise<number> {
-  const { data, error } = await supabase.rpc("pet_coin_balance", { p_pet_id: petId });
-  if (error) throw new Error(error.message);
-  return (data as number) ?? 0;
 }

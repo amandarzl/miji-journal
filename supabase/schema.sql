@@ -33,22 +33,11 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 DROP FUNCTION IF EXISTS public.handle_new_user();
 DROP FUNCTION IF EXISTS public.has_pet_access(UUID);
-DROP FUNCTION IF EXISTS public.award_coins_for_log();
-DROP FUNCTION IF EXISTS public.my_coin_balance();
-DROP FUNCTION IF EXISTS public.pet_coin_balance(UUID);
-DROP FUNCTION IF EXISTS public.buy_item(TEXT);
-DROP FUNCTION IF EXISTS public.buy_item(UUID, TEXT);
-DROP FUNCTION IF EXISTS public.equip_item(UUID, TEXT);
-DROP FUNCTION IF EXISTS public.unequip_item(UUID, TEXT);
 
-DROP TABLE IF EXISTS public.pet_room_items CASCADE;
-DROP TABLE IF EXISTS public.pet_owned_items CASCADE;
-DROP TABLE IF EXISTS public.owned_items CASCADE;
-DROP TABLE IF EXISTS public.shop_items CASCADE;
-DROP TABLE IF EXISTS public.coin_ledger CASCADE;
+DROP TABLE IF EXISTS public.pet_moments CASCADE;
+DROP TABLE IF EXISTS public.pet_collections CASCADE;
 DROP TABLE IF EXISTS public.pet_goals CASCADE;
 DROP TABLE IF EXISTS public.appointments CASCADE;
-DROP TABLE IF EXISTS public.crm_contacts CASCADE;
 DROP TABLE IF EXISTS public.care_logs CASCADE;
 DROP TABLE IF EXISTS public.pet_members CASCADE;
 DROP TABLE IF EXISTS public.pets CASCADE;
@@ -109,16 +98,8 @@ CREATE TABLE public.pets (
   rabies_status TEXT CHECK (rabies_status IS NULL OR rabies_status IN ('vaccinated', 'not_vaccinated', 'unknown')),
   rabies_date DATE,
   temperament TEXT CHECK (temperament IS NULL OR char_length(temperament) <= 200),
-  look_shape TEXT, -- how the pet looks in its room (names from the app); NULL = default
-  look_color TEXT,
-  look_markings TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT pets_look_check CHECK (
-    (look_shape IS NULL OR char_length(look_shape) <= 40)
-    AND (look_color IS NULL OR char_length(look_color) <= 40)
-    AND (look_markings IS NULL OR char_length(look_markings) <= 40)
-  )
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ==========================================
@@ -152,31 +133,13 @@ CREATE TABLE public.care_logs (
 );
 
 -- ==========================================
--- 5. CRM CONTACTS (Vets, Groomers, Sitters)
--- ==========================================
-CREATE TABLE public.crm_contacts (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  owner_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  contact_name TEXT NOT NULL,
-  business_name TEXT,
-  service_type TEXT CHECK (service_type IN ('veterinarian', 'groomer', 'sitter', 'trainer', 'other')),
-  phone TEXT,
-  email TEXT,
-  address TEXT,
-  notes TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- ==========================================
--- 6. APPOINTMENTS (Synced with Google Calendar)
+-- 5. APPOINTMENTS (Synced with Google Calendar)
 --    reminder_minutes: minutes before start to notify; NULL = no reminder
 --    place_*: optional pet store / vet picked on the map
 -- ==========================================
 CREATE TABLE public.appointments (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   pet_id UUID NOT NULL REFERENCES public.pets(id) ON DELETE CASCADE,
-  crm_contact_id UUID REFERENCES public.crm_contacts(id) ON DELETE SET NULL,
   title TEXT NOT NULL,
   start_time TIMESTAMPTZ NOT NULL,
   end_time TIMESTAMPTZ NOT NULL,
@@ -195,7 +158,7 @@ CREATE TABLE public.appointments (
 );
 
 -- ==========================================
--- 7. PET GOALS (daily targets, one row per pet)
+-- 6. PET GOALS (daily targets, one row per pet)
 -- ==========================================
 CREATE TABLE public.pet_goals (
   pet_id UUID PRIMARY KEY REFERENCES public.pets(id) ON DELETE CASCADE,
@@ -206,41 +169,23 @@ CREATE TABLE public.pet_goals (
 );
 
 -- ==========================================
--- 8. COIN LEDGER (append-only, written only by the trigger below)
--- ==========================================
-CREATE TABLE public.coin_ledger (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL, -- who logged or bought; the coins are the pet's
-  pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE,
-  care_log_id UUID REFERENCES public.care_logs(id) ON DELETE SET NULL,
-  delta INT NOT NULL,
-  reason TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- ==========================================
--- 9. PERFORMANCE INDEXES
+-- 7. PERFORMANCE INDEXES
 -- ==========================================
 CREATE INDEX idx_pets_owner_id ON public.pets(owner_id);
 CREATE INDEX idx_pet_members_user_id ON public.pet_members(user_id);
-CREATE INDEX idx_coin_ledger_pet ON public.coin_ledger(pet_id, created_at DESC);
 CREATE INDEX idx_care_logs_pet_id ON public.care_logs(pet_id);
 CREATE INDEX idx_care_logs_pet_logged_at ON public.care_logs(pet_id, logged_at DESC);
-CREATE INDEX idx_crm_contacts_owner_id ON public.crm_contacts(owner_id);
 CREATE INDEX idx_appointments_pet_id ON public.appointments(pet_id);
-CREATE INDEX idx_coin_ledger_user ON public.coin_ledger(user_id, created_at DESC);
 
 -- ==========================================
--- 10. ROW-LEVEL SECURITY (RLS) & HELPERS
+-- 8. ROW-LEVEL SECURITY (RLS) & HELPERS
 -- ==========================================
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pet_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.care_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.crm_contacts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pet_goals ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.coin_ledger ENABLE ROW LEVEL SECURITY;
 
 -- Helper function to check pet access safely without RLS recursion
 CREATE OR REPLACE FUNCTION public.has_pet_access(target_pet_id UUID)
@@ -275,16 +220,13 @@ CREATE POLICY "Care log insert" ON public.care_logs FOR INSERT WITH CHECK (publi
 CREATE POLICY "Care log update/delete" ON public.care_logs FOR UPDATE USING (auth.uid() = logged_by OR EXISTS (SELECT 1 FROM public.pets WHERE id = pet_id AND owner_id = auth.uid()));
 CREATE POLICY "Care log delete" ON public.care_logs FOR DELETE USING (auth.uid() = logged_by OR EXISTS (SELECT 1 FROM public.pets WHERE id = pet_id AND owner_id = auth.uid()));
 
--- CRM CONTACTS POLICIES
-CREATE POLICY "CRM contacts access" ON public.crm_contacts FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
-
 -- APPOINTMENTS POLICIES
 CREATE POLICY "Appointments access" ON public.appointments FOR SELECT USING (public.has_pet_access(pet_id));
 CREATE POLICY "Appointments insert" ON public.appointments FOR INSERT WITH CHECK (public.has_pet_access(pet_id));
 CREATE POLICY "Appointments update" ON public.appointments FOR UPDATE USING (public.has_pet_access(pet_id));
 CREATE POLICY "Appointments delete" ON public.appointments FOR DELETE USING (EXISTS (SELECT 1 FROM public.pets WHERE id = pet_id AND owner_id = auth.uid()));
 
--- New appointments cannot start in the past (migration 008).
+-- New appointments cannot start in the past (migration 007).
 CREATE OR REPLACE FUNCTION public.reject_past_appointment()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -308,193 +250,8 @@ CREATE POLICY "Goals read" ON public.pet_goals FOR SELECT USING (public.has_pet_
 CREATE POLICY "Goals insert" ON public.pet_goals FOR INSERT WITH CHECK (public.has_pet_access(pet_id));
 CREATE POLICY "Goals update" ON public.pet_goals FOR UPDATE USING (public.has_pet_access(pet_id));
 
--- COIN LEDGER POLICIES: read-only for users. No INSERT/UPDATE/DELETE policy => only the SECURITY DEFINER trigger writes.
-CREATE POLICY "Own ledger read" ON public.coin_ledger FOR SELECT USING (auth.uid() = user_id);
-
 -- ==========================================
--- 11. COINS: award 10 per logged entry, capped at 50 per pet per UTC day
--- ==========================================
-CREATE OR REPLACE FUNCTION public.award_coins_for_log()
-RETURNS TRIGGER AS $$
-DECLARE
-  award CONSTANT INT := 10;
-  daily_cap CONSTANT INT := 50;
-  earned_today INT;
-BEGIN
-  IF NEW.logged_by IS NULL THEN
-    RETURN NEW;
-  END IF;
-
-  -- One at a time per pet, so entries saved together cannot pass the cap.
-  PERFORM pg_advisory_xact_lock(hashtext(NEW.pet_id::text));
-
-  SELECT COALESCE(SUM(delta), 0) INTO earned_today
-  FROM public.coin_ledger
-  WHERE pet_id = NEW.pet_id
-    AND delta > 0
-    AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
-
-  IF earned_today + award <= daily_cap THEN
-    INSERT INTO public.coin_ledger (user_id, pet_id, care_log_id, delta, reason)
-    VALUES (NEW.logged_by, NEW.pet_id, NEW.id, award, 'care_log');
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
-
-CREATE TRIGGER on_care_log_created
-  AFTER INSERT ON public.care_logs
-  FOR EACH ROW EXECUTE PROCEDURE public.award_coins_for_log();
-
--- A pet's balance (0 for a pet the caller has no access to).
-CREATE OR REPLACE FUNCTION public.pet_coin_balance(p_pet_id UUID)
-RETURNS INT AS $$
-  SELECT COALESCE(SUM(delta), 0)::INT FROM public.coin_ledger
-  WHERE pet_id = p_pet_id AND public.has_pet_access(p_pet_id);
-$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
-
--- ==========================================
--- 11b. PET ROOM + SHOP (migrations/006_pet_room.sql with 014_pet_coins.sql)
--- ==========================================
--- ==========================================
--- 1. Tables
--- ==========================================
-CREATE TABLE IF NOT EXISTS public.shop_items (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  slot TEXT NOT NULL CHECK (slot IN ('cushion', 'rug', 'plant', 'lamp', 'table', 'basket', 'wall')),
-  price INT NOT NULL CHECK (price >= 0),
-  sort INT NOT NULL DEFAULT 0,
-  image_key TEXT -- reserved for the user's own drawings; NULL = placeholder art
-);
-
--- Decor belongs to the pet it was bought for.
-CREATE TABLE IF NOT EXISTS public.pet_owned_items (
-  pet_id UUID NOT NULL REFERENCES public.pets(id) ON DELETE CASCADE,
-  item_id TEXT NOT NULL REFERENCES public.shop_items(id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  PRIMARY KEY (pet_id, item_id)
-);
-
--- One item per slot per pet.
-CREATE TABLE IF NOT EXISTS public.pet_room_items (
-  pet_id UUID NOT NULL REFERENCES public.pets(id) ON DELETE CASCADE,
-  slot TEXT NOT NULL CHECK (slot IN ('cushion', 'rug', 'plant', 'lamp', 'table', 'basket', 'wall')),
-  item_id TEXT NOT NULL REFERENCES public.shop_items(id) ON DELETE CASCADE,
-  PRIMARY KEY (pet_id, slot)
-);
-
--- ==========================================
--- 2. RLS: read-only from the client
--- ==========================================
-ALTER TABLE public.shop_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pet_owned_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pet_room_items ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Catalog readable" ON public.shop_items;
-CREATE POLICY "Catalog readable" ON public.shop_items FOR SELECT TO authenticated USING (true);
-
-DROP POLICY IF EXISTS "Pet items read" ON public.pet_owned_items;
-CREATE POLICY "Pet items read" ON public.pet_owned_items FOR SELECT USING (public.has_pet_access(pet_id));
-
-DROP POLICY IF EXISTS "Room read" ON public.pet_room_items;
-CREATE POLICY "Room read" ON public.pet_room_items FOR SELECT USING (public.has_pet_access(pet_id));
--- No INSERT/UPDATE/DELETE policies on any of these: writes happen only inside the SECURITY DEFINER functions.
-
--- ==========================================
--- 3. RPCs
--- ==========================================
--- Buy an item for a pet with that pet's coins. Returns the new balance. Raises readable errors the app shows as-is.
-CREATE OR REPLACE FUNCTION public.buy_item(p_pet_id UUID, p_item_id TEXT)
-RETURNS INT AS $$
-DECLARE
-  uid UUID := auth.uid();
-  item public.shop_items%ROWTYPE;
-  balance INT;
-BEGIN
-  IF uid IS NULL THEN RAISE EXCEPTION 'Not signed in.'; END IF;
-  IF NOT public.has_pet_access(p_pet_id) THEN RAISE EXCEPTION 'No access to this pet.'; END IF;
-  SELECT * INTO item FROM public.shop_items WHERE id = p_item_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'That item does not exist.'; END IF;
-
-  -- Serialize this pet's purchases so two taps (or two people) cannot both pass the balance check.
-  PERFORM pg_advisory_xact_lock(hashtext(p_pet_id::text));
-
-  IF EXISTS (SELECT 1 FROM public.pet_owned_items WHERE pet_id = p_pet_id AND item_id = p_item_id) THEN
-    RAISE EXCEPTION 'This pet already has this item.';
-  END IF;
-
-  SELECT COALESCE(SUM(delta), 0) INTO balance FROM public.coin_ledger WHERE pet_id = p_pet_id;
-  IF balance < item.price THEN
-    RAISE EXCEPTION 'Not enough coins yet. Log care to earn more.';
-  END IF;
-
-  INSERT INTO public.coin_ledger (user_id, pet_id, delta, reason) VALUES (uid, p_pet_id, -item.price, 'purchase:' || item.id);
-  INSERT INTO public.pet_owned_items (pet_id, item_id) VALUES (p_pet_id, item.id);
-  RETURN balance - item.price;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
-
--- Put an item the pet owns in its room (replaces whatever is in that slot).
-CREATE OR REPLACE FUNCTION public.equip_item(p_pet_id UUID, p_item_id TEXT)
-RETURNS VOID AS $$
-DECLARE
-  item_slot TEXT;
-BEGIN
-  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not signed in.'; END IF;
-  IF NOT public.has_pet_access(p_pet_id) THEN RAISE EXCEPTION 'No access to this pet.'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.pet_owned_items WHERE pet_id = p_pet_id AND item_id = p_item_id) THEN
-    RAISE EXCEPTION 'This pet does not have this item yet.';
-  END IF;
-  SELECT slot INTO item_slot FROM public.shop_items WHERE id = p_item_id;
-  INSERT INTO public.pet_room_items (pet_id, slot, item_id) VALUES (p_pet_id, item_slot, p_item_id)
-  ON CONFLICT (pet_id, slot) DO UPDATE SET item_id = EXCLUDED.item_id;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
-
--- Take whatever is in a slot out of a pet's room (the item stays owned).
-CREATE OR REPLACE FUNCTION public.unequip_item(p_pet_id UUID, p_slot TEXT)
-RETURNS VOID AS $$
-BEGIN
-  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not signed in.'; END IF;
-  IF NOT public.has_pet_access(p_pet_id) THEN RAISE EXCEPTION 'No access to this pet.'; END IF;
-  DELETE FROM public.pet_room_items WHERE pet_id = p_pet_id AND slot = p_slot;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
-
--- Only signed-in users may call the RPCs.
-REVOKE ALL ON FUNCTION public.pet_coin_balance(UUID) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.buy_item(UUID, TEXT) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.equip_item(UUID, TEXT) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.unequip_item(UUID, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.pet_coin_balance(UUID) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.buy_item(UUID, TEXT) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.equip_item(UUID, TEXT) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.unequip_item(UUID, TEXT) TO authenticated;
-
--- ==========================================
--- 4. Seed: the shop items
--- ==========================================
-INSERT INTO public.shop_items (id, name, slot, price, sort) VALUES
-  ('sage-cushion',  'Sage cushion',   'cushion', 120, 1),
-  ('sunny-cushion', 'Sunny cushion',  'cushion', 180, 2),
-  ('cloudy-rug',    'Cloudy rug',     'rug',     240, 3),
-  ('monstera',      'Monstera plant', 'plant',   320, 4),
-  ('rose-armchair', 'Rose armchair', 'cushion', 300, 5),
-  ('daisy-rug',     'Daisy rug',     'rug',     160, 6),
-  ('little-cactus', 'Little cactus', 'plant',   100, 7),
-  ('paper-lantern', 'Paper lantern', 'lamp',    160, 8),
-  ('mushroom-lamp', 'Mushroom lamp', 'lamp',    220, 9),
-  ('book-stack',    'Book stack',    'table',   140, 10),
-  ('drawer-table',  'Drawer table',  'table',   200, 11),
-  ('toy-basket',    'Toy basket',    'basket',  120, 12),
-  ('picnic-bag',    'Picnic bag',    'basket',  180, 13),
-  ('wall-note',     'Wall note',     'wall',    60,  14),
-  ('moon-print',    'Moon print',    'wall',    140, 15)
-ON CONFLICT (id) DO NOTHING;
-
--- ==========================================
--- 12. STORAGE POLICIES (bucket 'pet-assets' must exist: Storage -> New bucket)
+-- 9. STORAGE POLICIES (bucket 'pet-assets' must exist: Storage -> New bucket)
 -- ==========================================
 DROP POLICY IF EXISTS "Authenticated users can upload pet assets" ON storage.objects;
 DROP POLICY IF EXISTS "Public read access for pet assets" ON storage.objects;
@@ -510,7 +267,7 @@ CREATE POLICY "Public read access for pet assets"
   USING (bucket_id = 'pet-assets');
 
 -- ==========================================
--- 13. BACKFILL: profile rows for accounts that predate the signup trigger
+-- 10. BACKFILL: profile rows for accounts that predate the signup trigger
 --     (the table was just recreated empty, so every existing auth user needs one again)
 -- ==========================================
 INSERT INTO public.profiles (id, email, full_name, avatar_url, onboarded_at)
@@ -524,9 +281,9 @@ FROM auth.users u
 WHERE NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = u.id);
 
 -- ==========================================
--- 14. SAFETY AND BASICS (migration 011)
+-- 11. SAFETY AND BASICS (migration 010)
 -- ==========================================
--- 011: safety and basics.
+-- 010: safety and basics.
 --   * Storage: pet photos can only be written inside the user's own folder (pet-assets/<user id>/...). Reading stays public.
 --   * delete_my_account(): the signed-in user deletes their own account; everything they own cascades away.
 --   * share_pet / remove_pet_member / list_pet_members: let a pet's owner share it with another miji user by email.
@@ -555,7 +312,7 @@ CREATE POLICY "Pet assets: delete own folder"
   USING (bucket_id = 'pet-assets' AND (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------- Delete my account ----------
--- Deleting the auth user cascades to the profile and from there to the user's pets, logs, appointments, coins and room.
+-- Deleting the auth user cascades to the profile and from there to the user's pets, logs, and appointments.
 CREATE OR REPLACE FUNCTION public.delete_my_account()
 RETURNS void
 LANGUAGE plpgsql
@@ -652,3 +409,208 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.list_pet_members(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.list_pet_members(UUID) TO authenticated;
+
+-- ==========================================
+-- PHOTO JOURNAL (migrations/012_moments.sql)
+-- ==========================================
+CREATE TABLE IF NOT EXISTS public.pet_moments (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  pet_id UUID NOT NULL REFERENCES public.pets(id) ON DELETE CASCADE,
+  posted_by UUID DEFAULT auth.uid() REFERENCES public.profiles(id) ON DELETE SET NULL,
+  path TEXT NOT NULL,
+  caption TEXT CHECK (char_length(caption) <= 500),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pet_moments_pet_time ON public.pet_moments (pet_id, created_at DESC);
+ALTER TABLE public.pet_moments ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Moments read" ON public.pet_moments;
+CREATE POLICY "Moments read" ON public.pet_moments FOR SELECT
+  USING (public.has_pet_access(pet_id));
+
+DROP POLICY IF EXISTS "Moments post" ON public.pet_moments;
+CREATE POLICY "Moments post" ON public.pet_moments FOR INSERT
+  WITH CHECK (
+    posted_by = auth.uid()
+    AND public.has_pet_access(pet_id)
+    AND starts_with(path, pet_id::text || '/' || auth.uid()::text || '/')
+  );
+
+DROP POLICY IF EXISTS "Moments delete" ON public.pet_moments;
+CREATE POLICY "Moments delete" ON public.pet_moments FOR DELETE
+  USING (
+    (posted_by = auth.uid() AND public.has_pet_access(pet_id))
+    OR EXISTS (SELECT 1 FROM public.pets p WHERE p.id = pet_moments.pet_id AND p.owner_id = auth.uid())
+  );
+
+-- ---------- Storage ----------
+INSERT INTO storage.buckets (id, name, public) VALUES ('pet-moments', 'pet-moments', false)
+ON CONFLICT (id) DO UPDATE SET public = false;
+
+-- The pet a file belongs to, from its first folder. NULL (no access) for anything that is not a pet id.
+CREATE OR REPLACE FUNCTION public.moment_pet(object_name TEXT)
+RETURNS UUID
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$ SELECT id FROM public.pets WHERE id::text = split_part(object_name, '/', 1) $$;
+
+DROP POLICY IF EXISTS "Moment photos: read" ON storage.objects;
+CREATE POLICY "Moment photos: read" ON storage.objects FOR SELECT TO authenticated
+  USING (bucket_id = 'pet-moments' AND public.has_pet_access(public.moment_pet(name)));
+
+DROP POLICY IF EXISTS "Moment photos: upload" ON storage.objects;
+CREATE POLICY "Moment photos: upload" ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'pet-moments'
+    AND public.has_pet_access(public.moment_pet(name))
+    AND split_part(name, '/', 2) = auth.uid()::text
+  );
+
+DROP POLICY IF EXISTS "Moment photos: delete" ON storage.objects;
+CREATE POLICY "Moment photos: delete" ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'pet-moments'
+    AND public.has_pet_access(public.moment_pet(name))
+    AND (
+      split_part(name, '/', 2) = auth.uid()::text
+      -- objects.name, because pets has a "name" column too
+      OR EXISTS (SELECT 1 FROM public.pets p WHERE p.id = public.moment_pet(objects.name) AND p.owner_id = auth.uid())
+    )
+  );
+
+-- ---------- Journal notes and collections (migrations/013_journal_notes.sql) ----------
+CREATE TABLE IF NOT EXISTS public.pet_collections (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  pet_id UUID NOT NULL REFERENCES public.pets(id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 40),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pet_collections_name ON public.pet_collections (pet_id, lower(name));
+ALTER TABLE public.pet_collections ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Collections read" ON public.pet_collections;
+CREATE POLICY "Collections read" ON public.pet_collections FOR SELECT USING (public.has_pet_access(pet_id));
+DROP POLICY IF EXISTS "Collections add" ON public.pet_collections;
+CREATE POLICY "Collections add" ON public.pet_collections FOR INSERT WITH CHECK (public.has_pet_access(pet_id));
+DROP POLICY IF EXISTS "Collections delete" ON public.pet_collections;
+CREATE POLICY "Collections delete" ON public.pet_collections FOR DELETE USING (public.has_pet_access(pet_id));
+
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS title TEXT CHECK (char_length(title) <= 90);
+-- Deleting a collection keeps its notes.
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS collection_id UUID REFERENCES public.pet_collections(id) ON DELETE SET NULL;
+ALTER TABLE public.pet_moments ALTER COLUMN path DROP NOT NULL;
+
+ALTER TABLE public.pet_moments DROP CONSTRAINT IF EXISTS pet_moments_caption_check;
+ALTER TABLE public.pet_moments ADD CONSTRAINT pet_moments_caption_check CHECK (char_length(caption) <= 4000);
+ALTER TABLE public.pet_moments DROP CONSTRAINT IF EXISTS pet_moments_not_empty;
+ALTER TABLE public.pet_moments ADD CONSTRAINT pet_moments_not_empty CHECK (path IS NOT NULL OR title IS NOT NULL OR caption IS NOT NULL);
+
+DROP POLICY IF EXISTS "Moments post" ON public.pet_moments;
+CREATE POLICY "Moments post" ON public.pet_moments FOR INSERT
+  WITH CHECK (
+    posted_by = auth.uid()
+    AND public.has_pet_access(pet_id)
+    AND (path IS NULL OR starts_with(path, pet_id::text || '/' || auth.uid()::text || '/'))
+    -- a collection of the same pet only
+    AND (collection_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.pet_collections c WHERE c.id = pet_moments.collection_id AND c.pet_id = pet_moments.pet_id
+    ))
+  );
+
+-- ---------- Editing notes (migrations/014_note_editing.sql) ----------
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS more_paths TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS location TEXT CHECK (char_length(location) <= 80);
+ALTER TABLE public.pet_moments DROP CONSTRAINT IF EXISTS pet_moments_photos;
+ALTER TABLE public.pet_moments ADD CONSTRAINT pet_moments_photos CHECK (cardinality(more_paths) <= 3 AND (cardinality(more_paths) = 0 OR path IS NOT NULL));
+
+DROP POLICY IF EXISTS "Moments post" ON public.pet_moments;
+CREATE POLICY "Moments post" ON public.pet_moments FOR INSERT
+  WITH CHECK (
+    posted_by = auth.uid()
+    AND public.has_pet_access(pet_id)
+    AND (path IS NULL OR starts_with(path, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND NOT EXISTS (SELECT 1 FROM unnest(more_paths) AS extra(file) WHERE extra.file IS NULL OR NOT starts_with(extra.file, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND (collection_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.pet_collections c WHERE c.id = pet_moments.collection_id AND c.pet_id = pet_moments.pet_id
+    ))
+  );
+
+DROP POLICY IF EXISTS "Moments edit" ON public.pet_moments;
+CREATE POLICY "Moments edit" ON public.pet_moments FOR UPDATE
+  USING (posted_by = auth.uid() AND public.has_pet_access(pet_id))
+  WITH CHECK (
+    posted_by = auth.uid()
+    AND public.has_pet_access(pet_id)
+    AND (path IS NULL OR starts_with(path, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND NOT EXISTS (SELECT 1 FROM unnest(more_paths) AS extra(file) WHERE extra.file IS NULL OR NOT starts_with(extra.file, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND (collection_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.pet_collections c WHERE c.id = pet_moments.collection_id AND c.pet_id = pet_moments.pet_id
+    ))
+  );
+
+-- The pet, the writer and the time of a note never change.
+REVOKE UPDATE ON public.pet_moments FROM anon, authenticated;
+GRANT UPDATE (title, caption, path, more_paths, location, collection_id) ON public.pet_moments TO authenticated;
+
+-- ---------- Adding to a note (migrations/015_note_entries.sql) ----------
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES public.pet_moments(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS pet_moments_parent ON public.pet_moments (parent_id);
+
+-- A policy on pet_moments cannot read pet_moments directly (it would loop), so it asks this.
+CREATE OR REPLACE FUNCTION public.is_my_note(note UUID, pet UUID) RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM public.pet_moments m WHERE m.id = note AND m.pet_id = pet AND m.posted_by = auth.uid() AND m.parent_id IS NULL)
+$$;
+
+DROP POLICY IF EXISTS "Moments post" ON public.pet_moments;
+CREATE POLICY "Moments post" ON public.pet_moments FOR INSERT
+  WITH CHECK (
+    posted_by = auth.uid()
+    AND public.has_pet_access(pet_id)
+    AND (parent_id IS NULL OR public.is_my_note(parent_id, pet_id))
+    AND (path IS NULL OR starts_with(path, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND NOT EXISTS (SELECT 1 FROM unnest(more_paths) AS extra(file) WHERE extra.file IS NULL OR NOT starts_with(extra.file, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND (collection_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.pet_collections c WHERE c.id = pet_moments.collection_id AND c.pet_id = pet_moments.pet_id
+    ))
+  );
+
+-- ---------- Voice, music and links (migrations/016_note_attachments.sql) ----------
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS audio_path TEXT;
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS audio_seconds INT CHECK (audio_seconds BETWEEN 0 AND 3600);
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS link TEXT CHECK (char_length(link) <= 500 AND link ~* '^https?://');
+-- {title, artist, url, art, preview}
+ALTER TABLE public.pet_moments ADD COLUMN IF NOT EXISTS song JSONB CHECK (jsonb_typeof(song) = 'object' AND octet_length(song::text) <= 2000);
+
+ALTER TABLE public.pet_moments DROP CONSTRAINT IF EXISTS pet_moments_not_empty;
+ALTER TABLE public.pet_moments ADD CONSTRAINT pet_moments_not_empty
+  CHECK (path IS NOT NULL OR title IS NOT NULL OR caption IS NOT NULL OR audio_path IS NOT NULL OR link IS NOT NULL OR song IS NOT NULL);
+
+DROP POLICY IF EXISTS "Moments post" ON public.pet_moments;
+CREATE POLICY "Moments post" ON public.pet_moments FOR INSERT
+  WITH CHECK (
+    posted_by = auth.uid()
+    AND public.has_pet_access(pet_id)
+    AND (parent_id IS NULL OR public.is_my_note(parent_id, pet_id))
+    AND (path IS NULL OR starts_with(path, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND (audio_path IS NULL OR starts_with(audio_path, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND NOT EXISTS (SELECT 1 FROM unnest(more_paths) AS extra(file) WHERE extra.file IS NULL OR NOT starts_with(extra.file, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND (collection_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.pet_collections c WHERE c.id = pet_moments.collection_id AND c.pet_id = pet_moments.pet_id
+    ))
+  );
+
+DROP POLICY IF EXISTS "Moments edit" ON public.pet_moments;
+CREATE POLICY "Moments edit" ON public.pet_moments FOR UPDATE
+  USING (posted_by = auth.uid() AND public.has_pet_access(pet_id))
+  WITH CHECK (
+    posted_by = auth.uid()
+    AND public.has_pet_access(pet_id)
+    AND (path IS NULL OR starts_with(path, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND (audio_path IS NULL OR starts_with(audio_path, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND NOT EXISTS (SELECT 1 FROM unnest(more_paths) AS extra(file) WHERE extra.file IS NULL OR NOT starts_with(extra.file, pet_id::text || '/' || auth.uid()::text || '/'))
+    AND (collection_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.pet_collections c WHERE c.id = pet_moments.collection_id AND c.pet_id = pet_moments.pet_id
+    ))
+  );
+
+GRANT UPDATE (audio_path, audio_seconds, link, song, created_at) ON public.pet_moments TO authenticated;

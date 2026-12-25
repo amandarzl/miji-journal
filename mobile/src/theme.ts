@@ -5,6 +5,7 @@ export const C = {
   screen: "#f8f7f3",
   card: "#ffffff",
   sheet: "#f7f8ef",
+  journal: "#fcf4de", // the Journal's paper: the pet passport's tab-bar yellow
   ink: "#24372f",
   inkSoft: "#31453b",
   muted: "#53635b",
@@ -26,8 +27,6 @@ export const C = {
   danger: "#b3261e",
 } as const;
 
-/** The Customize sheet. */
-export const SHEET = { bg: "#eef4ea", card: "#dfe8d7", accent: "#4a7748", grabber: "#b4c1b4", line: "#dbe5d5" } as const;
 
 /** Background and icon colour for each kind of care. */
 export const CARE_COLORS = {

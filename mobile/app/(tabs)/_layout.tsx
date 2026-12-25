@@ -28,9 +28,9 @@ export default function TabLayout() {
         headerShown: false,
       }}>
       <Tabs.Screen name="index" options={tab('Home', 'home')} />
+      <Tabs.Screen name="care" options={tab('Care', 'care')} />
       <Tabs.Screen name="journal" options={tab('Journal', 'journal')} />
       <Tabs.Screen name="calendar" options={tab('Calendar', 'calendar')} />
-      <Tabs.Screen name="room" options={tab('Room', 'room')} />
       <Tabs.Screen name="pets" options={tab('Pets', 'pets')} />
     </Tabs>
   );

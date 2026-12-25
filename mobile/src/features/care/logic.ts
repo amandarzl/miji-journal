@@ -114,12 +114,12 @@ export function streak(logs: CareLog[], now: Date = new Date()): number {
   return count;
 }
 
-export type DayGroup = { day: string; label: string; logs: CareLog[] };
+export type DayGroup<T = CareLog> = { day: string; label: string; logs: T[] };
 
 /** Group logs by local day, newest day first, newest log first within a day. */
-export function groupByDay(logs: CareLog[], now: Date = new Date()): DayGroup[] {
+export function groupByDay<T extends { logged_at: string }>(logs: T[], now: Date = new Date()): DayGroup<T>[] {
   const sorted = [...logs].sort((a, b) => +new Date(b.logged_at) - +new Date(a.logged_at));
-  const groups = new Map<string, CareLog[]>();
+  const groups = new Map<string, T[]>();
   for (const log of sorted) {
     const key = dateKey(new Date(log.logged_at));
     groups.set(key, [...(groups.get(key) ?? []), log]);

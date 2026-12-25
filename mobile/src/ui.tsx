@@ -55,15 +55,6 @@ export function IconButton({ icon, label, onPress, bg = "transparent", ink = C.g
   );
 }
 
-export function CoinBadge({ coins }: { coins: number }) {
-  return (
-    <View accessibilityLabel={`${coins} coins`} style={styles.coins}>
-      <Icon name="coin" size={18} color={C.coinInk} />
-      <Text style={{ color: C.coinInk, fontWeight: "700" }}>{coins}</Text>
-    </View>
-  );
-}
-
 export function Button({
   title,
   onPress,
@@ -153,7 +144,6 @@ export const styles = StyleSheet.create({
   h1: { fontSize: 27, fontWeight: "600", letterSpacing: -0.8, marginBottom: 4 },
   h2: { fontSize: 20, fontWeight: "600", letterSpacing: -0.4, marginTop: 20, marginBottom: 8 },
   eyebrow: { fontSize: 12, fontWeight: "600", letterSpacing: 1.6, textTransform: "uppercase", color: C.muted },
-  coins: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: C.coin },
   muted: { color: C.muted },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   card: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 20, padding: 14, marginBottom: 10, ...SHADOW.soft },

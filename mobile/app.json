@@ -39,7 +39,15 @@
       ],
       "expo-web-browser",
       "@react-native-community/datetimepicker",
-      ["expo-image-picker", { "photosPermission": "miji uses your photos so you can choose a picture of your pet." }]
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "miji uses your photos so you can choose a picture of your pet and post photos to their journal.",
+          "cameraPermission": "miji uses the camera to take photos for your pet's journal."
+        }
+      ],
+      "expo-sharing",
+      ["expo-audio", { "microphonePermission": "miji uses the microphone to record voice notes for your pet's journal." }]
     ],
     "experiments": {
       "typedRoutes": true

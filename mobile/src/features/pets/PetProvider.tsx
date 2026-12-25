@@ -8,7 +8,7 @@ export type Pet = {
   owner_id: string;
   name: string;
   species: string;
-  gender?: string | null; // missing until migration 012 has been run
+  gender?: string | null; // missing until migration 011 has been run
   breed: string | null;
   date_of_birth: string | null;
   weight_kg: number | null;
@@ -20,10 +20,6 @@ export type Pet = {
   rabies_date: string | null;
   temperament: string | null;
   avatar_url: string | null;
-  // The virtual pet in the Room tab. Missing until migration 013 has been run.
-  look_shape?: string | null;
-  look_color?: string | null;
-  look_markings?: string | null;
 };
 
 export type PetInput = {
@@ -41,9 +37,6 @@ export type PetInput = {
   rabies_date?: string | null;
   temperament?: string | null;
   avatar_url?: string | null;
-  look_shape?: string | null;
-  look_color?: string | null;
-  look_markings?: string | null;
 };
 
 type PetState = {
@@ -57,7 +50,7 @@ type PetState = {
   refresh: () => Promise<void>;
   addPet: (input: PetInput) => Promise<string | null>; // returns error message
   updatePet: (id: string, input: PetInput) => Promise<string | null>;
-  /** Owner only. Also removes the pet's logs, appointments and room (database cascade). */
+  /** Owner only. Also removes the pet's logs and appointments (database cascade). */
   deletePet: (id: string) => Promise<string | null>;
 };
 

@@ -7,17 +7,17 @@ const SECTIONS: { title: string; body: string }[] = [
   {
     title: "What miji keeps",
     body:
-      "Your account (the email and name from Google or Apple), and what you add: pets and their details (name, species, birthday, weight, rabies status, temperament, photo), care logs, daily goals, journal entries, appointments, and each pet’s coins and room items.",
+      "Your account (the email and name from Google or Apple), and what you add: pets and their details (name, species, birthday, weight, rabies status, temperament, photo), care logs, daily goals, appointments, and the notes, photos, voice notes, songs, links, collections and place names you add to the Journal. When you search for a song, what you type is sent to Apple’s iTunes search.",
   },
   {
     title: "Where it is stored",
     body:
-      "On Supabase, a hosted database. Only you can read your data, plus people you share a pet with (they see that pet only). Photos are stored in a public file bucket, so anyone who has a photo’s exact link can open it.",
+      "On Supabase, a hosted database. Only you can read your data, plus people you share a pet with (they see that pet only). Journal photos are private to you and the people you share that pet with; they open through links that expire after an hour. Pet profile photos are stored in a public file bucket, so anyone who has a profile photo’s exact link can open it.",
   },
   {
     title: "Location",
     body:
-      "Only if you allow it, and only when you open Pet stores. The approximate area is sent to OpenStreetMap/Nominatim and Foursquare to find pet stores nearby. It is not saved in your account.",
+      "Only if you allow it. In Pet stores, the approximate area is sent to OpenStreetMap/Nominatim and Foursquare to find pet stores nearby, and is not saved. When you start a new Journal note, your phone’s maps service turns your position into a city name, and only that name is saved with the note. You can change or remove it before saving.",
   },
   {
     title: "Notifications",
@@ -30,7 +30,7 @@ const SECTIONS: { title: string; body: string }[] = [
   {
     title: "Deleting your data",
     body:
-      "Settings → Delete my account removes your account and everything you own, including pets you own for anyone you shared them with. Photos you uploaded are removed too.",
+      "Settings → Delete my account removes your account and everything you own, including pets you own for anyone you shared them with. Profile photos and your pets’ Journal photos are removed too. Notes you added to a pet someone else shared with you stay with that pet.",
   },
   {
     title: "Contact",

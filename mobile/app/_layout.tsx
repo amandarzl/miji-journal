@@ -14,11 +14,9 @@ import { AuthProvider, useAuth } from '@/src/features/auth/AuthProvider';
 import '@/src/features/calendar/reminders'; // registers the foreground notification handler
 import { useReminderSync } from '@/src/features/calendar/useReminderSync';
 import { PetProvider } from '@/src/features/pets/PetProvider';
-import { SHEET_FRACTION, SHEET_TALL_FRACTION } from '@/src/features/room/logic';
-import { RoomProvider } from '@/src/features/room/RoomProvider';
 import { ProfileProvider, useProfile } from '@/src/features/profile/ProfileProvider';
 import { PrefsProvider } from '@/src/features/settings/prefs';
-import { C, SHEET, fontFor } from '@/src/theme';
+import { C, fontFor } from '@/src/theme';
 
 const theme = {
   ...DefaultTheme,
@@ -65,9 +63,7 @@ export default function RootLayout() {
       <ProfileProvider>
         <PrefsProvider>
           <PetProvider>
-            <RoomProvider>
-              <RootLayoutNav />
-            </RoomProvider>
+            <RootLayoutNav />
           </PetProvider>
         </PrefsProvider>
       </ProfileProvider>
@@ -120,10 +116,9 @@ function RootLayoutNav() {
           <Stack.Screen name="appointment-details" options={{ presentation: "modal", title: "Appointment details" }} />
           <Stack.Screen name="pet-members" options={{ presentation: "modal", title: "Sharing" }} />
           <Stack.Screen name="places" options={{ presentation: "modal", title: "Pet stores" }} />
-          <Stack.Screen
-            name="decor-shop"
-            options={{ presentation: "formSheet", headerShown: false, sheetAllowedDetents: [SHEET_FRACTION, SHEET_TALL_FRACTION], sheetExpandsWhenScrolledToEdge: false, sheetGrabberVisible: false, sheetCornerRadius: 32, sheetLargestUndimmedDetentIndex: "last", contentStyle: { backgroundColor: SHEET.bg } }}
-          />
+          <Stack.Screen name="moment" options={{ presentation: "modal", headerShown: false }} />
+          <Stack.Screen name="note" options={{ headerShown: false }} />
+          <Stack.Screen name="share" options={{ headerShown: false, presentation: "fullScreenModal" }} />
         </Stack.Protected>
         {/* Used both during setup and later from the app. */}
         <Stack.Protected guard={!!session}>

@@ -1,4 +1,4 @@
--- 011: safety and basics.
+-- 010: safety and basics.
 --   * Storage: pet photos can only be written inside the user's own folder (pet-assets/<user id>/...). Reading stays public.
 --   * delete_my_account(): the signed-in user deletes their own account; everything they own cascades away.
 --   * share_pet / remove_pet_member / list_pet_members: let a pet's owner share it with another miji user by email.
@@ -27,7 +27,7 @@ CREATE POLICY "Pet assets: delete own folder"
   USING (bucket_id = 'pet-assets' AND (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------- Delete my account ----------
--- Deleting the auth user cascades to the profile and from there to the user's pets, logs, appointments, coins and room.
+-- Deleting the auth user cascades to the profile and from there to the user's pets, logs, and appointments.
 CREATE OR REPLACE FUNCTION public.delete_my_account()
 RETURNS void
 LANGUAGE plpgsql

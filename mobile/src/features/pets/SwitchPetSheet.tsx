@@ -26,7 +26,7 @@ export function SwitchPetSheet({ visible, onClose }: { visible: boolean; onClose
             <Text style={[styles.h2, { marginTop: 0, marginBottom: 0 }]}>Switch pet</Text>
             <IconButton icon="close" label="Close switch pet" onPress={onClose} bg={C.pill} />
           </View>
-          <Text style={[styles.muted, { marginBottom: 12 }]}>Choose whose care and room you want to see.</Text>
+          <Text style={[styles.muted, { marginBottom: 12 }]}>Choose whose care and journal you want to see.</Text>
           <ScrollView style={{ flexGrow: 0 }}>
             {pets.map((p) => (
               <Pressable

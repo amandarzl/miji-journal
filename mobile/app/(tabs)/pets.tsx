@@ -4,6 +4,7 @@ import { Alert, Animated, BackHandler, Easing, Pressable, ScrollView, StyleSheet
 
 import { Text, View } from "@/components/Themed";
 import { firstName } from "@/src/features/home/logic";
+import { removeMomentFiles } from "@/src/features/moments/api";
 import { ageLabel, passportSubtitle, petDetailRows, traitsFrom } from "@/src/features/pets/logic";
 import { PAPER, PetPassport, type PassportAction, type PassportTab } from "@/src/features/pets/PetPassport";
 import { usePets, type Pet } from "@/src/features/pets/PetProvider";
@@ -13,9 +14,8 @@ import { useProfile } from "@/src/features/profile/ProfileProvider";
 import { formatWeight } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
 import { useAuth } from "@/src/features/auth/AuthProvider";
-import { Icon } from "@/src/Icon";
 import { C } from "@/src/theme";
-import { Button, IconTile, LoadError, NoPet, PageHeader, styles } from "@/src/ui";
+import { Button, LoadError, NoPet, PageHeader, styles } from "@/src/ui";
 
 /** "2022-03-01" -> "Mar 1, 2022" in the phone's own style; null when blank. */
 const birthday = (date: string | null) => (date ? new Date(`${date}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : null);
@@ -60,12 +60,14 @@ function PetProfile({ pet }: { pet: Pet }) {
   );
 
   const confirmDelete = () =>
-    Alert.alert(`Delete ${pet.name}’s profile?`, `This permanently deletes ${pet.name}’s profile, care entries, appointments, coins and room decor. It can’t be undone.`, [
+    Alert.alert(`Delete ${pet.name}’s profile?`, `This permanently deletes ${pet.name}’s profile, care entries, appointments and Journal notes. It can’t be undone.`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete profile",
         style: "destructive",
         onPress: async () => {
+          // The database removes the rows with the pet, but not the photo files.
+          await removeMomentFiles([pet.id]);
           const err = await deletePet(pet.id);
           if (err) Alert.alert("Could not delete", err);
         },
@@ -130,7 +132,7 @@ function PetProfile({ pet }: { pet: Pet }) {
             <Text style={{ marginTop: 4, color: PAPER.soft }}>See {pet.name}’s care history and what’s coming up.</Text>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
               <View style={{ flex: 1 }}>
-                <Button title="Journal" secondary onPress={() => router.navigate("/journal")} />
+                <Button title="Care" secondary onPress={() => router.navigate("/care")} />
               </View>
               <View style={{ flex: 1 }}>
                 <Button title="Calendar" secondary onPress={() => router.navigate("/calendar")} />
@@ -171,15 +173,6 @@ function PetProfile({ pet }: { pet: Pet }) {
           </>
         ) : null}
       </View>
-
-      <Pressable accessibilityRole="button" onPress={() => router.navigate("/room")} style={look.room}>
-        <IconTile icon="room" bg={C.coin} ink={C.coinInk} size={48} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: C.mint }}>{pet.name}’s room</Text>
-          <Text style={{ marginTop: 2, fontWeight: "600", color: "#fff" }}>Decorate with {pet.name}’s coins</Text>
-        </View>
-        <Icon name="next" size={20} color="#fff" />
-      </Pressable>
 
       <View style={{ height: 20 }} />
       <Button title="Settings" secondary onPress={() => router.push("/settings")} />
@@ -230,7 +223,6 @@ const look = StyleSheet.create({
   // Covers the whole page, under the card (which has a higher zIndex).
   backdrop: { ...StyleSheet.absoluteFill, zIndex: 1 },
   notice: { padding: 12, borderRadius: 12, backgroundColor: C.pill },
-  room: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 14, padding: 16, borderRadius: 24, backgroundColor: C.green },
   panel: { marginTop: 14, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: "#ebe2cf", backgroundColor: PAPER.page },
   panelTitle: { fontSize: 20, fontWeight: "700", letterSpacing: -0.4, color: PAPER.ink },
   detail: { flexDirection: "row", gap: 12, paddingVertical: 12 },

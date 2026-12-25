@@ -8,5 +8,3 @@ node_modules
 # Design files: kept on this computer only
 design-templates/
 
-# Local one-paste copy of the migrations
-supabase/apply_pending.sql

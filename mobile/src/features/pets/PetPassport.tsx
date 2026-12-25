@@ -13,7 +13,7 @@ export const PASSPORT_TABS = ["About", "Details", "Traits"] as const;
 export type PassportTab = (typeof PASSPORT_TABS)[number];
 export type PassportAction = { label: string; icon: IconName; onPress: () => void; danger?: boolean };
 
-export const PAPER = { page: "#fffdf7", cover: "#eddfb8", coverLine: "#e2d1a6", line: "#eee4cf", tabs: "#fcf4de", tab: "#f0dfab", chip: "#f5ead0", stamp: "#f5ecd7", clip: "#a87350", ink: "#302b23", soft: "#665841", label: "#6e5836" } as const;
+export const PAPER = { page: "#fffdf7", cover: "#eddfb8", coverLine: "#e2d1a6", line: "#eee4cf", tabs: C.journal, tab: "#f0dfab", chip: "#f5ead0", stamp: "#f5ecd7", clip: "#a87350", ink: "#302b23", soft: "#665841", label: "#6e5836" } as const;
 
 /** The pet's photo, or the same first-letter placeholder as on Home. The owner can tap the placeholder to add a photo. */
 function Photo({ pet, onAdd, busy }: { pet: Pet; onAdd?: () => void; busy: boolean }) {

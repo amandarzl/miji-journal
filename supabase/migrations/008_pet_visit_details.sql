@@ -1,4 +1,4 @@
--- 009: details a clinic or groomer usually asks for.
+-- 008: details a clinic or groomer usually asks for.
 --   appointments.notes     : what the visit is for (symptoms, questions)
 --   pets.rabies_status/date: rabies vaccination status and last-vaccinated date
 --   pets.temperament       : e.g. nervous, bites, friendly with other dogs

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView } from "react-native";
 
 import { Text, View } from "@/components/Themed";
-import { addLog, deleteLog, fetchCoinBalance, fetchLog, updateLog } from "@/src/features/care/api";
+import { addLog, deleteLog, fetchLog, updateLog } from "@/src/features/care/api";
 import { CARE_CATEGORIES, validateAmount, type CareCategory } from "@/src/features/care/logic";
 import { DurationField } from "@/src/DurationField";
 import { usePets } from "@/src/features/pets/PetProvider";
@@ -93,20 +93,14 @@ export default function LogCare() {
       else router.back();
       return;
     }
-    const before = await fetchCoinBalance(pet.id).catch(() => null);
     const err = await addLog({ petId: pet.id, category, amount: check.amount, notes });
     if (err) {
       setBusy(false);
       setError(err);
       return;
     }
-    // The database awards the coins (10 per entry, max 50 a day for each pet); read the balance again to report what really happened.
-    const after = await fetchCoinBalance(pet.id).catch(() => null);
     setBusy(false);
-    const earned = before !== null && after !== null ? after - before : null;
-    setSaved(
-      earned === null ? "Entry saved." : earned > 0 ? `Entry saved · +${earned} coins` : `Entry saved · ${pet.name} reached today’s coin limit, no coins this time.`,
-    );
+    setSaved("Entry saved.");
   };
 
   const confirmDelete = () =>

@@ -1,4 +1,4 @@
--- 012: pets.gender, shown as He/Him or She/Her on the pet passport. NULL = not recorded.
+-- 011: pets.gender, shown as He/Him or She/Her on the pet passport. NULL = not recorded.
 -- Safe to re-run.
 ALTER TABLE public.pets ADD COLUMN IF NOT EXISTS gender TEXT;
 ALTER TABLE public.pets DROP CONSTRAINT IF EXISTS pets_gender_check;

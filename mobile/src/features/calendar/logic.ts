@@ -60,15 +60,6 @@ export function parseReminderMinutes(raw: string): number | null | undefined {
   return Number.isInteger(n) && n > 0 && n <= 10080 ? n : undefined;
 }
 
-/** The next scheduled appointment that has not started yet. */
-export function nextAppointment(items: Appointment[], now: Date = new Date()): Appointment | null {
-  return (
-    items
-      .filter((a) => a.status === "scheduled" && new Date(a.start_time).getTime() > now.getTime())
-      .sort((a, b) => +new Date(a.start_time) - +new Date(b.start_time))[0] ?? null
-  );
-}
-
 /** All scheduled appointments that have not started yet, soonest first (up to `limit`). */
 export function upcomingAppointments(items: Appointment[], now: Date = new Date(), limit: number = 20): Appointment[] {
   return items
