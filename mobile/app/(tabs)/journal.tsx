@@ -15,7 +15,7 @@ import { SwitchPetSheet } from "@/src/features/pets/SwitchPetSheet";
 import { useTimeOf } from "@/src/features/settings/prefs";
 import { Icon, type IconName } from "@/src/Icon";
 import { supabase } from "@/src/lib/supabase";
-import { C, SHADOW } from "@/src/theme";
+import { C, SHADOW, themed, useTheme } from "@/src/theme";
 import { Button, ErrorText, Field, LoadError, NoPet, styles } from "@/src/ui";
 
 const PAGE = 30;
@@ -24,6 +24,7 @@ const CELL = 44; // one day in the date strip
 const COMPACT = 36; // the one-line header shown while scrolling down
 
 export default function Journal() {
+  useTheme();
   const { pet, error: petsError, retry } = usePets();
 
   if (!pet && petsError) return <LoadError message={petsError} onRetry={retry} />;
@@ -354,7 +355,7 @@ function Notes({ pet }: { pet: Pet }) {
                   onPress={() => jumpTo(key)}
                   style={[page.day, key === today && page.today, shown === key && page.dayOn]}>
                   <Text style={key > today ? { color: C.muted, opacity: 0.5 } : undefined}>{d.getDate()}</Text>
-                  {has ? <View style={page.dot} /> : null}
+                  {has && key !== today ? <View style={page.dot} /> : null}
                 </Pressable>
               );
             })}
@@ -402,7 +403,7 @@ function Notes({ pet }: { pet: Pet }) {
   );
 }
 
-const page = StyleSheet.create({
+const page = themed(() => StyleSheet.create({
   circle: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   chip: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   empty: { marginTop: 20, padding: 20, borderRadius: 20, borderWidth: 1, borderStyle: "dashed", borderColor: C.inputLine },
@@ -421,4 +422,4 @@ const page = StyleSheet.create({
   bottom: { position: "absolute", left: 20, right: 20, bottom: 14, flexDirection: "row", gap: 10 },
   search: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.line, backgroundColor: C.card, ...SHADOW.soft },
   write: { minHeight: 50, borderRadius: 25, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: C.green, ...SHADOW.raised },
-});
+}));

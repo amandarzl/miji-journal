@@ -12,7 +12,7 @@ import { usePets } from "@/src/features/pets/PetProvider";
 import { ROLE_OPTIONS, useProfile, type Role } from "@/src/features/profile/ProfileProvider";
 import { REMINDER_OPTIONS, reminderKey } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
-import { C } from "@/src/theme";
+import { C, themed, useTheme } from "@/src/theme";
 import { Button, ChoiceChips, ErrorText, Field, IconTile, styles } from "@/src/ui";
 
 const STEPS = ["Welcome", "About you", "Your first pet", "Daily goals", "Reminders & location"] as const;
@@ -38,6 +38,7 @@ function Ask({ icon, title, text, children }: { icon: IconName; title: string; t
 
 /** First-run setup. Every step can be skipped; Finish marks setup done (profiles.onboarded_at). */
 export default function Onboarding() {
+  useTheme();
   const { profile, updateProfile, completeOnboarding } = useProfile();
   const { pet } = usePets();
   const { prefs, setPrefs } = usePrefs();
@@ -239,10 +240,10 @@ export default function Onboarding() {
   );
 }
 
-const page = StyleSheet.create({
+const page = themed(() => StyleSheet.create({
   segment: { flex: 1, height: 5, borderRadius: 3, backgroundColor: C.line },
   ask: { alignItems: "center", gap: 10, paddingVertical: 22 },
   allowed: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, backgroundColor: C.pill },
   actions: { flexDirection: "row", gap: 10, paddingHorizontal: 20, paddingTop: 8, backgroundColor: "transparent" },
   action: { flex: 1, minHeight: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
-});
+}));

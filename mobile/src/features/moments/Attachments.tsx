@@ -5,7 +5,7 @@ import { Alert, Image, Linking, Pressable, StyleSheet } from "react-native";
 import { Text, View } from "@/components/Themed";
 import { Icon, type IconName } from "@/src/Icon";
 import type { Song } from "@/src/features/moments/api";
-import { C } from "@/src/theme";
+import { C, themed } from "@/src/theme";
 import { IconButton, styles } from "@/src/ui";
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -104,14 +104,14 @@ export function Attachments({ audio, song, link, onRemove }: Props) {
   );
 }
 
-const chip = StyleSheet.create({
+const chip = themed(() => StyleSheet.create({
   box: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 16, backgroundColor: C.selected },
-});
+}));
 
-const voice = StyleSheet.create({
+const voice = themed(() => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, backgroundColor: "transparent" },
   play: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: C.green },
   // The bars share the space, so they fit a narrow note too.
   wave: { flex: 1, flexDirection: "row", alignItems: "center", gap: 2, height: 32, maxWidth: 166, backgroundColor: "transparent" },
   bar: { flex: 1, maxWidth: 5, borderRadius: 3, backgroundColor: C.inputLine },
-});
+}));

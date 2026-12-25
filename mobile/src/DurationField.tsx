@@ -3,6 +3,7 @@ import { TextInput } from "react-native";
 
 import { Text, View } from "@/components/Themed";
 import { styles } from "@/src/ui";
+import { C } from "@/src/theme";
 
 const digits = (t: string): number => (t.replace(/\D/g, "") === "" ? 0 : Number(t.replace(/\D/g, "")));
 
@@ -34,7 +35,7 @@ export function DurationField({ label, value, onChange, maxMinutes = 1440 }: Pro
           style={box}
           value={h}
           placeholder="0"
-          placeholderTextColor="#6b7a72"
+          placeholderTextColor={C.placeholder}
           keyboardType="number-pad"
           maxLength={3}
           onChangeText={(t) => onChange(combineDuration(t, m, maxMinutes))}
@@ -45,7 +46,7 @@ export function DurationField({ label, value, onChange, maxMinutes = 1440 }: Pro
           style={box}
           value={m}
           placeholder="0"
-          placeholderTextColor="#6b7a72"
+          placeholderTextColor={C.placeholder}
           keyboardType="number-pad"
           maxLength={2}
           onChangeText={(t) => onChange(combineDuration(h, t, maxMinutes))}

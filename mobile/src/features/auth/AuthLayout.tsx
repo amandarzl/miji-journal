@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, View } from "@/components/Themed";
 import { Icon } from "@/src/Icon";
-import { C, SHADOW } from "@/src/theme";
+import { C, SHADOW, themed } from "@/src/theme";
 import { styles } from "@/src/ui";
 
 type Link = { label: string; onPress: () => void };
@@ -88,7 +88,7 @@ export function AuthButton({ title, onPress, busy, secondary, mark }: { title: s
   );
 }
 
-const auth = StyleSheet.create({
+const auth = themed(() => StyleSheet.create({
   top: { backgroundColor: C.green, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, paddingHorizontal: 20, paddingBottom: 34 },
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "transparent" },
   back: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: C.card },
@@ -99,4 +99,4 @@ const auth = StyleSheet.create({
   button: { flexDirection: "row", gap: 10, minHeight: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: C.green, marginTop: 4 },
   bottom: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 5, paddingTop: 8, backgroundColor: "transparent" },
   link: { fontSize: 13, fontWeight: "700", color: C.greenText, textDecorationLine: "underline" },
-});
+}));

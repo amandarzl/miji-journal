@@ -9,7 +9,9 @@ import { DurationField } from "@/src/DurationField";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { weightInputValue } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
+import { announceSaved } from "@/src/Toast";
 import { Button, ErrorText, Field, styles } from "@/src/ui";
+import { useTheme } from "@/src/theme";
 
 const amountLabelFor = (category: CareCategory, weightUnit: string): string =>
   ({
@@ -22,6 +24,7 @@ const amountLabelFor = (category: CareCategory, weightUnit: string): string =>
 
 /** Add a care entry, or edit one (amount and note) when opened with ?id=<entryId>. */
 export default function LogCare() {
+  useTheme();
   const { pet } = usePets();
   const { prefs } = usePrefs();
   const params = useLocalSearchParams<{ category?: string; id?: string }>();
@@ -34,7 +37,6 @@ export default function LogCare() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingEntry, setLoadingEntry] = useState(Boolean(editingId));
-  const [saved, setSaved] = useState<string | null>(null); // confirmation text once the entry is stored
 
   // Editing: load the stored entry into the form once.
   useEffect(() => {
@@ -99,8 +101,8 @@ export default function LogCare() {
       setError(err);
       return;
     }
-    setBusy(false);
-    setSaved("Entry saved.");
+    announceSaved(`${CARE_CATEGORIES.find((c) => c.key === category)?.label} saved for ${pet.name}`);
+    router.back();
   };
 
   const confirmDelete = () =>
@@ -116,18 +118,6 @@ export default function LogCare() {
         },
       },
     ]);
-
-  if (saved !== null) {
-    return (
-      <View style={styles.screen}>
-        <Text style={styles.h1}>Saved</Text>
-        <Text accessibilityRole="alert" style={{ marginBottom: 12 }}>
-          {saved}
-        </Text>
-        <Button title="Done" onPress={() => router.back()} />
-      </View>
-    );
-  }
 
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

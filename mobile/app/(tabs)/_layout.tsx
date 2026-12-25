@@ -3,18 +3,19 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/src/Icon';
-import { C, fontFor } from '@/src/theme';
+import { C, fontFor, useTheme } from '@/src/theme';
 
 const tab = (title: string, icon: IconName) => ({
   title,
   tabBarIcon: ({ focused }: { focused: boolean }) => (
-    <View style={{ width: 44, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? '#e4efdb' : 'transparent' }}>
+    <View style={{ width: 44, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.tabOn : 'transparent' }}>
       <Icon name={icon} size={21} color={focused ? C.green : C.muted} />
     </View>
   ),
 });
 
 export default function TabLayout() {
+  useTheme();
   const insets = useSafeAreaInsets();
 
   return (

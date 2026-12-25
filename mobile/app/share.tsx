@@ -11,7 +11,7 @@ import { Icon, type IconName } from "@/src/Icon";
 import { fetchEntries, fetchMoment, isVideo, type Moment } from "@/src/features/moments/api";
 import { Card, LOOKS, SIZES, STYLES, type CardProps, type Look, type Size } from "@/src/features/share/card";
 import { useTimeOf } from "@/src/features/settings/prefs";
-import { C, SHADOW } from "@/src/theme";
+import { C, SHADOW, themed, useTheme } from "@/src/theme";
 import { ErrorText, IconButton } from "@/src/ui";
 
 const PANELS = [
@@ -38,6 +38,7 @@ const COLOURS = [
 
 /** Share one note, or the entries picked from it, as a picture in the style you pick. */
 export default function ShareNote() {
+  useTheme();
   const { id, entries } = useLocalSearchParams<{ id: string; entries?: string }>(); // entries: ids joined by commas
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -266,8 +267,8 @@ export default function ShareNote() {
           <Text style={sheet.actionText}>{customise ? "Done" : "Customise"}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" disabled={!card || busy} onPress={share} style={[sheet.action, { backgroundColor: C.green, borderColor: C.green }, (!card || busy) && { opacity: 0.5 }]}>
-          <Icon name="send" color={C.card} />
-          <Text style={[sheet.actionText, { color: C.card }]}>{busy ? "Preparing…" : "Share"}</Text>
+          <Icon name="send" color="#fff" />
+          <Text style={[sheet.actionText, { color: "#fff" }]}>{busy ? "Preparing…" : "Share"}</Text>
         </Pressable>
       </View>
 
@@ -293,7 +294,7 @@ export default function ShareNote() {
   );
 }
 
-const sheet = StyleSheet.create({
+const sheet = themed(() => StyleSheet.create({
   top: { paddingHorizontal: 20, alignItems: "flex-start" },
   name: { textAlign: "center", fontSize: 18, marginTop: 4 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 10, paddingVertical: 14 },
@@ -313,4 +314,4 @@ const sheet = StyleSheet.create({
   shade: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(36, 55, 47, 0.35)" },
   wheel: { flexDirection: "row", flexWrap: "wrap", gap: 10, width: 8 * 32 + 7 * 10 + 32, maxWidth: "90%", padding: 16, borderRadius: 24, backgroundColor: C.card },
   swatch: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: C.line },
-});
+}));

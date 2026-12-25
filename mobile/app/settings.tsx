@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Linking, ScrollView } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, View } from "@/components/Themed";
 import { cancelAllReminders, ensureNotificationPermission, notificationsAllowed } from "@/src/features/calendar/reminders";
@@ -12,7 +13,10 @@ import { removeMomentFiles } from "@/src/features/moments/api";
 import { removeAllMyPhotos } from "@/src/features/pets/photo";
 import { clearLocalData } from "@/src/features/places/cache";
 import { supabase } from "@/src/lib/supabase";
-import { Button, ChoiceChips, ErrorText, Field, styles } from "@/src/ui";
+import { Toast } from "@/src/Toast";
+import { Icon, type IconName } from "@/src/Icon";
+import { C, SHADOW, setThemeMode, themeMode, type ThemeMode, themed, useTheme } from "@/src/theme";
+import { Button, ErrorText, Field, IconButton, styles } from "@/src/ui";
 
 const WEIGHT_OPTIONS: { key: WeightUnit; label: string }[] = [
   { key: "kg", label: "Kilograms (kg)" },
@@ -23,7 +27,46 @@ const TIME_OPTIONS: { key: TimeFormat; label: string }[] = [
   { key: "24h", label: "24-hour (15:30)" },
 ];
 
+/** Single-choice pills. `wide` shares the row equally between them. */
+function Pills<K extends string>({ options, value, onChange, wide }: { options: { key: K; label: string; icon?: IconName }[]; value: K; onChange: (key: K) => void; wide?: boolean }) {
+  return (
+    <View style={[ui.plain, { flexDirection: "row", flexWrap: "wrap", gap: 8 }]}>
+      {options.map((o) => (
+        <Pressable
+          key={o.key}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === o.key }}
+          onPress={() => onChange(o.key)}
+          style={[ui.pill, wide && { flex: 1 }, value === o.key && ui.pillOn]}>
+          {o.icon ? <Icon name={o.icon} size={17} color={C.greenText} /> : null}
+          <Text style={{ fontSize: 13, fontWeight: value === o.key ? "700" : "500" }}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** One line of a list card: icon, name, and an arrow when it opens a page. */
+function Row({ icon, label, onPress, opens, danger, divider }: { icon: IconName; label: string; onPress: () => void; opens?: boolean; danger?: boolean; divider?: boolean }) {
+  const color = danger ? C.danger : C.ink;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [ui.item, divider && ui.divider, pressed && { backgroundColor: C.selected }]}>
+      <Icon name={icon} size={20} color={danger ? C.danger : C.greenText} />
+      <Text style={{ flex: 1, fontWeight: "600", color }}>{label}</Text>
+      {opens ? <Icon name="next" size={18} color={C.muted} /> : null}
+    </Pressable>
+  );
+}
+
+const THEME_OPTIONS: { key: ThemeMode; label: string; icon: IconName }[] = [
+  { key: "light", label: "Light", icon: "sun" },
+  { key: "dark", label: "Dark", icon: "moon" },
+  { key: "system", label: "Phone", icon: "phone" }, // follows the phone's own setting
+];
+
 export default function Settings() {
+  useTheme();
+  const insets = useSafeAreaInsets();
   const { profile, updateProfile } = useProfile();
   const { prefs, setPrefs } = usePrefs();
   const { pet, pets } = usePets();
@@ -45,7 +88,13 @@ export default function Settings() {
     setSaved("");
     const err = await updateProfile({ full_name: name.trim() || null, role });
     if (err) setError(err);
-    else setSaved("Saved.");
+    else setSaved("Profile saved");
+  };
+
+  const askNotifications = async () => {
+    const ok = await ensureNotificationPermission();
+    setNotifOn(ok);
+    if (!ok) Linking.openSettings();
   };
 
   const signOut = async () => {
@@ -89,56 +138,94 @@ export default function Settings() {
     );
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.h2}>Profile</Text>
-      <Field label="Name" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} />
-      <Text style={styles.label}>Role</Text>
-      <ChoiceChips options={ROLE_OPTIONS} value={role} onChange={setRole} />
-      {profile?.email ? <Text style={[styles.muted, { marginBottom: 8 }]}>Signed in as {profile.email}</Text> : null}
-      <Button title="Save profile" onPress={saveProfile} />
-      {saved ? <Text>{saved}</Text> : null}
-      <ErrorText>{error}</ErrorText>
+    <View style={{ flex: 1, backgroundColor: C.screen }}>
+      <View style={[styles.row, { paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 4, backgroundColor: "transparent" }]}>
+        {/* There may be nothing to go back to, for example after the app reloads on this page. */}
+        <IconButton icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} bg={C.card} />
+        <Text accessibilityRole="header" style={{ flex: 1, textAlign: "center", fontSize: 19, fontWeight: "600", marginRight: 44 }}>
+          Settings
+        </Text>
+      </View>
 
-      <Text style={styles.h2}>Units</Text>
-      <Text style={styles.label}>Weight</Text>
-      <ChoiceChips options={WEIGHT_OPTIONS} value={prefs.weightUnit} onChange={(weightUnit) => setPrefs({ weightUnit })} />
-      <Text style={styles.label}>Time</Text>
-      <ChoiceChips options={TIME_OPTIONS} value={prefs.timeFormat} onChange={(timeFormat) => setPrefs({ timeFormat })} />
-      <Text style={styles.muted}>The time picker follows your phone’s own 12/24-hour setting.</Text>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
+        <Text style={ui.heading}>Profile</Text>
+        <View style={ui.card}>
+          <Field label="Name" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} />
+          <Text style={ui.label}>Role</Text>
+          <Pills options={ROLE_OPTIONS} value={role} onChange={setRole} />
+          {profile?.email ? <Text style={[styles.muted, { fontSize: 13, marginTop: 12 }]}>Signed in as {profile.email}</Text> : null}
+          <View style={[ui.plain, { marginTop: 8 }]}>
+            <Button title="Save profile" onPress={saveProfile} />
+          </View>
+        </View>
 
-      <Text style={styles.h2}>Reminders</Text>
-      <Text style={styles.label}>Default reminder for new appointments</Text>
-      <ChoiceChips
-        options={REMINDER_OPTIONS}
-        value={reminderKey(prefs.reminderMinutes)}
-        onChange={(k) => setPrefs({ reminderMinutes: REMINDER_OPTIONS.find((o) => o.key === k)?.minutes ?? null })}
-      />
-      <Text style={{ marginBottom: 4 }}>Notifications: {notifOn === null ? "…" : notifOn ? "allowed" : "not allowed"}</Text>
-      {notifOn === false ? (
-        <View style={{ alignItems: "flex-start" }}>
-          <Button
-            title="Allow notifications"
-            secondary
-            onPress={async () => {
-              const ok = await ensureNotificationPermission();
-              setNotifOn(ok);
-              if (!ok) Linking.openSettings();
-            }}
+        {/* Goals belong to a pet; without one that page is empty. */}
+        {pet ? (
+          <>
+            <Text style={ui.heading}>Pets & setup</Text>
+            <View style={ui.list}>
+              <Row icon="flag" label="Daily goals" opens onPress={() => router.push("/goals")} />
+            </View>
+          </>
+        ) : null}
+
+        <Text style={ui.heading}>Preferences</Text>
+        <View style={ui.card}>
+          <Text style={ui.label}>Appearance</Text>
+          <Pills wide options={THEME_OPTIONS} value={themeMode} onChange={(mode) => (mode === themeMode ? null : setThemeMode(mode).catch(() => setError("Couldn’t change the appearance.")))} />
+          <View style={ui.rule} />
+          <Text style={ui.label}>Time format</Text>
+          <Pills wide options={TIME_OPTIONS} value={prefs.timeFormat} onChange={(timeFormat) => setPrefs({ timeFormat })} />
+          <View style={ui.rule} />
+          <Text style={ui.label}>Weight</Text>
+          <Pills wide options={WEIGHT_OPTIONS} value={prefs.weightUnit} onChange={(weightUnit) => setPrefs({ weightUnit })} />
+          <View style={ui.rule} />
+          <View style={[styles.row, ui.plain, { justifyContent: "space-between", marginBottom: 8 }]}>
+            <Text style={[ui.label, { flex: 1, marginBottom: 0 }]}>Default appointment reminder</Text>
+            {notifOn === null ? null : (
+              // Tapping only does something while notifications are off.
+              <Pressable accessibilityRole={notifOn ? "text" : "button"} disabled={notifOn} onPress={askNotifications} hitSlop={8} style={[ui.badge, !notifOn && { backgroundColor: C.sand }]}>
+                <Icon name="bell" size={13} color={notifOn ? C.greenText : C.sandInk} />
+                <Text style={{ fontSize: 12, fontWeight: "600", color: notifOn ? C.greenText : C.sandInk }}>{notifOn ? "Allowed" : "Turn on"}</Text>
+              </Pressable>
+            )}
+          </View>
+          <Pills
+            options={REMINDER_OPTIONS}
+            value={reminderKey(prefs.reminderMinutes)}
+            onChange={(k) => setPrefs({ reminderMinutes: REMINDER_OPTIONS.find((o) => o.key === k)?.minutes ?? null })}
           />
         </View>
-      ) : null}
 
-      <Text style={styles.h2}>Pets & goals</Text>
-      {/* Goals belong to a pet; without one that page is empty. */}
-      {pet ? <Button title="Daily goals" secondary onPress={() => router.push("/goals")} /> : null}
-      <Button title="Privacy policy" secondary onPress={() => router.push("/privacy")} />
+        <Text style={ui.heading}>Legal</Text>
+        <View style={ui.list}>
+          <Row icon="shield" label="Privacy policy" opens onPress={() => router.push("/privacy")} />
+          <Row icon="document" label="Terms of use" opens divider onPress={() => router.push("/terms")} />
+        </View>
 
-      <Text style={styles.h2}>Setup</Text>
-
-      <Text style={styles.h2}>Account</Text>
-      <Button title="Sign out" secondary onPress={signOut} />
-      <Button title="Delete my account" secondary onPress={deleteAccount} />
-      <ErrorText>{error}</ErrorText>
-    </ScrollView>
+        <Text style={ui.heading}>Account</Text>
+        <View style={ui.list}>
+          <Row icon="signOut" label="Sign out" onPress={signOut} />
+          <Row icon="trash" label="Delete my account" danger divider onPress={deleteAccount} />
+        </View>
+        <ErrorText>{error}</ErrorText>
+        <Text style={[styles.muted, { fontSize: 12, textAlign: "center", marginTop: 20 }]}>Flame animation: Noto Emoji by Google, CC BY 4.0</Text>
+      </ScrollView>
+      <Toast message={saved} onDone={() => setSaved("")} bottom={insets.bottom + 16} />
+    </View>
   );
 }
+
+const ui = themed(() => StyleSheet.create({
+  plain: { backgroundColor: "transparent" },
+  heading: { fontSize: 16, fontWeight: "600", marginTop: 18, marginBottom: 8 },
+  card: { padding: 16, borderRadius: 20, backgroundColor: C.card, ...SHADOW.soft },
+  list: { borderRadius: 20, backgroundColor: C.card, overflow: "hidden", ...SHADOW.soft },
+  item: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, minHeight: 54 },
+  divider: { borderTopWidth: 1, borderTopColor: C.line },
+  rule: { height: 1, backgroundColor: C.line, marginVertical: 14 },
+  label: { fontSize: 13, fontWeight: "600", marginBottom: 8 },
+  pill: { minHeight: 40, flexDirection: "row", gap: 6, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.card, alignItems: "center", justifyContent: "center" },
+  pillOn: { backgroundColor: C.selected, borderColor: C.green },
+  badge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: C.pill },
+}));

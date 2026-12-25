@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, View } from "@/components/Themed";
 import { Icon } from "@/src/Icon";
 import { clock } from "@/src/features/moments/Attachments";
-import { C, SHADOW } from "@/src/theme";
+import { C, SHADOW, themed } from "@/src/theme";
 import { Button, ErrorText, IconButton, styles } from "@/src/ui";
 
 export const MAX_VIDEO = 15; // seconds
@@ -174,7 +174,7 @@ export function CameraSheet({ subtitle, words, onWords, room, onCapture, onPickP
   );
 }
 
-const cam = StyleSheet.create({
+const cam = themed(() => StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: "transparent" },
   preview: { flex: 1, marginHorizontal: 14, borderRadius: 24, overflow: "hidden", backgroundColor: C.pill },
   off: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24, backgroundColor: "transparent" },
@@ -186,4 +186,4 @@ const cam = StyleSheet.create({
   shutter: { width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: C.green, alignItems: "center", justifyContent: "center" },
   dot: { width: 58, height: 58, borderRadius: 29, backgroundColor: "#ffffff", ...SHADOW.soft },
   done: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: C.green },
-});
+}));

@@ -15,12 +15,14 @@ import { formatWeight } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { Button, LoadError, NoPet, PageHeader, styles } from "@/src/ui";
-import { SavedNotice } from "@/src/SavedNotice";
+import { Toast } from "@/src/Toast";
+import { themed, useTheme } from "@/src/theme";
 
 /** "2022-03-01" -> "Mar 1, 2022" in the phone's own style; null when blank. */
 const birthday = (date: string | null) => (date ? new Date(`${date}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : null);
 
 export default function Pets() {
+  useTheme();
   const { pets, pet, error, retry } = usePets();
 
   if (pets.length === 0 && error) return <LoadError message={error} onRetry={retry} />;
@@ -107,85 +109,87 @@ function PetProfile({ pet }: { pet: Pet }) {
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <PageHeader eyebrow="My pets" title="Pet profile" action={<Button title="Switch pet" secondary onPress={() => setSwitching(true)} />} />
+    <View style={{ flex: 1, backgroundColor: "transparent" }}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <PageHeader eyebrow="My pets" title="Pet profile" action={<Button title="Switch pet" secondary onPress={() => setSwitching(true)} />} />
 
-      {menu ? <Pressable accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={look.backdrop} /> : null}
-      <PetPassport
-        pet={pet}
-        subtitle={passportSubtitle(pet)}
-        onAddPhoto={mine ? addPhoto : undefined}
-        photoBusy={photoBusy}
-        rows={rows}
-        actions={actions}
-        tab={tab}
-        onTab={setTab}
-        menu={menu}
-        onMenu={setMenu}
-      />
-      {saved ? <SavedNotice message="Profile changes saved." onDone={() => setBeforeEdit(null)} /> : null}
+        {menu ? <Pressable accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={look.backdrop} /> : null}
+        <PetPassport
+          pet={pet}
+          subtitle={passportSubtitle(pet)}
+          onAddPhoto={mine ? addPhoto : undefined}
+          photoBusy={photoBusy}
+          rows={rows}
+          actions={actions}
+          tab={tab}
+          onTab={setTab}
+          menu={menu}
+          onMenu={setMenu}
+        />
 
-      <View style={look.panel}>
-        {tab === "About" ? (
-          <>
-            <Text style={look.panelTitle}>About {pet.name}</Text>
-            <Text style={{ marginTop: 4, color: PAPER.soft }}>See {pet.name}’s care history and what’s coming up.</Text>
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Button title="Care" secondary onPress={() => router.navigate("/care")} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button title="Calendar" secondary onPress={() => router.navigate("/calendar")} />
-              </View>
-            </View>
-          </>
-        ) : null}
-        {tab === "Details" ? (
-          <>
-            <Text style={look.panelTitle}>Care details</Text>
-            <View style={{ marginTop: 4 }}>
-              {details.map((r, i) => (
-                <View key={r.label} style={[look.detail, i > 0 && { borderTopWidth: 1, borderTopColor: PAPER.line }]}>
-                  <Text style={{ width: 104, color: PAPER.soft }}>{r.label}</Text>
-                  <Text style={{ flex: 1, fontWeight: "600", color: PAPER.ink }}>{r.value}</Text>
+        <View style={look.panel}>
+          {tab === "About" ? (
+            <>
+              <Text style={look.panelTitle}>About {pet.name}</Text>
+              <Text style={{ marginTop: 4, color: PAPER.soft }}>See {pet.name}’s care history and what’s coming up.</Text>
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Button title="Care" secondary onPress={() => router.navigate("/care")} />
                 </View>
-              ))}
-            </View>
-          </>
-        ) : null}
-        {tab === "Traits" ? (
-          <>
-            <Text style={look.panelTitle}>Personality traits</Text>
-            {traits.length > 0 ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-                {traits.map((t) => (
-                  <View key={t} style={look.trait}>
-                    <Text style={{ fontWeight: "600", color: "#584528" }}>{t}</Text>
+                <View style={{ flex: 1 }}>
+                  <Button title="Calendar" secondary onPress={() => router.navigate("/calendar")} />
+                </View>
+              </View>
+            </>
+          ) : null}
+          {tab === "Details" ? (
+            <>
+              <Text style={look.panelTitle}>Care details</Text>
+              <View style={{ marginTop: 4 }}>
+                {details.map((r, i) => (
+                  <View key={r.label} style={[look.detail, i > 0 && { borderTopWidth: 1, borderTopColor: PAPER.line }]}>
+                    <Text style={{ width: 104, color: PAPER.soft }}>{r.label}</Text>
+                    <Text style={{ flex: 1, fontWeight: "600", color: PAPER.ink }}>{r.value}</Text>
                   </View>
                 ))}
               </View>
-            ) : (
-              <>
-                <Text style={{ marginTop: 4, marginBottom: 12, color: PAPER.soft }}>No traits yet. Add a few to {pet.name}’s profile, with commas between them.</Text>
-                <Button title="Add traits" secondary onPress={edit} />
-              </>
-            )}
-          </>
-        ) : null}
-      </View>
+            </>
+          ) : null}
+          {tab === "Traits" ? (
+            <>
+              <Text style={look.panelTitle}>Personality traits</Text>
+              {traits.length > 0 ? (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+                  {traits.map((t) => (
+                    <View key={t} style={look.trait}>
+                      <Text style={{ fontWeight: "600", color: PAPER.ink }}>{t}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <>
+                  <Text style={{ marginTop: 4, marginBottom: 12, color: PAPER.soft }}>No traits yet. Add a few to {pet.name}’s profile, with commas between them.</Text>
+                  <Button title="Add traits" secondary onPress={edit} />
+                </>
+              )}
+            </>
+          ) : null}
+        </View>
 
-      <View style={{ height: 20 }} />
-      <Button title="Settings" secondary onPress={() => router.push("/settings")} />
-      <SwitchPetSheet visible={switching} onClose={() => setSwitching(false)} />
-    </ScrollView>
+        <View style={{ height: 20 }} />
+        <Button title="Settings" secondary onPress={() => router.push("/settings")} />
+        <SwitchPetSheet visible={switching} onClose={() => setSwitching(false)} />
+      </ScrollView>
+      <Toast message={saved ? "Profile changes saved" : ""} onDone={() => setBeforeEdit(null)} />
+    </View>
   );
 }
 
-const look = StyleSheet.create({
+const look = themed(() => StyleSheet.create({
   // Covers the whole page, under the card (which has a higher zIndex).
   backdrop: { ...StyleSheet.absoluteFill, zIndex: 1 },
-  panel: { marginTop: 14, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: "#ebe2cf", backgroundColor: PAPER.page },
+  panel: { marginTop: 14, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: PAPER.menuLine, backgroundColor: PAPER.page },
   panelTitle: { fontSize: 20, fontWeight: "700", letterSpacing: -0.4, color: PAPER.ink },
   detail: { flexDirection: "row", gap: 12, paddingVertical: 12 },
   trait: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: PAPER.chip },
-});
+}));

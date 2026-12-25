@@ -5,7 +5,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { Text, View } from "@/components/Themed";
 import { Icon, type IconName } from "@/src/Icon";
 import { PetAvatar } from "@/src/PetAvatar";
-import { C } from "@/src/theme";
+import { C, isDark, themed } from "@/src/theme";
 
 import type { Pet } from "./PetProvider";
 
@@ -13,7 +13,10 @@ export const PASSPORT_TABS = ["About", "Details", "Traits"] as const;
 export type PassportTab = (typeof PASSPORT_TABS)[number];
 export type PassportAction = { label: string; icon: IconName; onPress: () => void; danger?: boolean };
 
-export const PAPER = { page: "#fffdf7", cover: "#eddfb8", coverLine: "#e2d1a6", line: "#eee4cf", tabs: C.journal, tab: "#f0dfab", chip: "#f5ead0", stamp: "#f5ecd7", clip: "#a87350", ink: "#302b23", soft: "#665841", label: "#6e5836" } as const;
+export const PAPER = themed(() => isDark
+  ? { page: "#221f19", cover: "#3a3222", coverLine: "#4a402c", line: "#3a342a", tabs: C.journal, tab: "#4f4328", chip: "#352e22", stamp: "#2d281e", clip: "#a87350", ink: "#f0e8da", soft: "#cbbda3", label: "#c9b391", tabText: "#bfae8c", icon: "#e6d5b8", pressed: "#3a3326", menuLine: "#4a402c" }
+  : { page: "#fffdf7", cover: "#eddfb8", coverLine: "#e2d1a6", line: "#eee4cf", tabs: C.journal, tab: "#f0dfab", chip: "#f5ead0", stamp: "#f5ecd7", clip: "#a87350", ink: "#302b23", soft: "#665841", label: "#6e5836", tabText: "#645539", icon: "#4e3d29", pressed: "#f1e7d3", menuLine: "#e6dac2" },
+);
 
 /** The pet's photo, or the same first-letter placeholder as on Home. The owner can tap the placeholder to add a photo. */
 function Photo({ pet, onAdd, busy }: { pet: Pet; onAdd?: () => void; busy: boolean }) {
@@ -84,7 +87,7 @@ export function PetPassport({ pet, subtitle, onAddPhoto, photoBusy, rows, action
         <View accessibilityRole="tablist" style={look.tabs}>
           {PASSPORT_TABS.map((t) => (
             <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: t === tab }} onPress={() => onTab(t)} style={[look.tab, t === tab && { backgroundColor: PAPER.tab }]}>
-              <Text style={[look.label, { color: t === tab ? PAPER.ink : "#645539" }]}>{t}</Text>
+              <Text style={[look.label, { color: t === tab ? PAPER.ink : PAPER.tabText }]}>{t}</Text>
             </Pressable>
           ))}
         </View>
@@ -96,8 +99,8 @@ export function PetPassport({ pet, subtitle, onAddPhoto, photoBusy, rows, action
           accessibilityLabel={`More options for ${pet.name}`}
           accessibilityState={{ expanded: menu }}
           onPress={() => onMenu(!menu)}
-          style={[look.more, menu && { backgroundColor: "#f1e7d3" }]}>
-          <Icon name="more" size={22} color="#4e3d29" />
+          style={[look.more, menu && { backgroundColor: PAPER.pressed }]}>
+          <Icon name="more" size={22} color={PAPER.icon} />
         </Pressable>
         {menu ? (
           <View style={look.menu}>
@@ -110,8 +113,8 @@ export function PetPassport({ pet, subtitle, onAddPhoto, photoBusy, rows, action
                   a.onPress();
                 }}
                 style={[look.action, a.danger && { borderTopWidth: 1, borderTopColor: PAPER.line }]}>
-                <Icon name={a.icon} size={18} color={a.danger ? C.danger : "#4e3d29"} />
-                <Text style={{ flex: 1, fontWeight: "600", color: a.danger ? C.danger : "#4e3d29" }}>{a.label}</Text>
+                <Icon name={a.icon} size={18} color={a.danger ? C.danger : PAPER.icon} />
+                <Text style={{ flex: 1, fontWeight: "600", color: a.danger ? C.danger : PAPER.icon }}>{a.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -122,7 +125,7 @@ export function PetPassport({ pet, subtitle, onAddPhoto, photoBusy, rows, action
   );
 }
 
-const look = StyleSheet.create({
+const look = themed(() => StyleSheet.create({
   cover: { zIndex: 2, padding: 12, paddingTop: 20, borderRadius: 28, borderWidth: 1, borderColor: PAPER.coverLine, backgroundColor: PAPER.cover, boxShadow: "0px 8px 24px rgba(92, 66, 37, 0.09)" },
   clip: { position: "absolute", top: 8, alignSelf: "center", width: 48, height: 20, borderRadius: 6, backgroundColor: PAPER.clip },
   page: { borderRadius: 22, backgroundColor: PAPER.page },
@@ -135,6 +138,6 @@ const look = StyleSheet.create({
   tabs: { flexDirection: "row", gap: 4, padding: 8, borderBottomLeftRadius: 22, borderBottomRightRadius: 22, backgroundColor: PAPER.tabs },
   tab: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   more: { position: "absolute", top: 8, right: 8, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  menu: { position: "absolute", top: 56, right: 8, width: 200, padding: 6, borderRadius: 16, borderWidth: 1, borderColor: "#e6dac2", backgroundColor: PAPER.page, boxShadow: "0px 8px 24px rgba(92, 66, 37, 0.18)" },
+  menu: { position: "absolute", top: 56, right: 8, width: 200, padding: 6, borderRadius: 16, borderWidth: 1, borderColor: PAPER.menuLine, backgroundColor: PAPER.page, boxShadow: "0px 8px 24px rgba(92, 66, 37, 0.18)" },
   action: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingHorizontal: 10 },
-});
+}));

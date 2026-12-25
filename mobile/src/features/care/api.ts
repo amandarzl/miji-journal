@@ -2,7 +2,7 @@ import { supabase } from "@/src/lib/supabase";
 
 import { DEFAULT_GOALS, type CareCategory, type CareLog, type Goals } from "./logic";
 
-/** How far back we load logs. Streaks longer than this read as this many days. */
+/** How far back we load logs for the lists on screen. */
 export const HISTORY_DAYS = 120;
 
 export async function fetchLogs(petId: string): Promise<CareLog[]> {
@@ -16,6 +16,23 @@ export async function fetchLogs(petId: string): Promise<CareLog[]> {
     .limit(2000);
   if (error) throw new Error(error.message);
   return (data ?? []) as CareLog[];
+}
+
+/** When every log was made, however old: streaks need the whole history, not just the recent entries. */
+export async function fetchLogTimes(petId: string): Promise<{ logged_at: string }[]> {
+  const page = 1000; // the most rows one request returns
+  const times: { logged_at: string }[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("care_logs")
+      .select("logged_at")
+      .eq("pet_id", petId)
+      .order("logged_at", { ascending: false })
+      .range(times.length, times.length + page - 1);
+    if (error) throw new Error(error.message);
+    times.push(...(data ?? []));
+    if ((data?.length ?? 0) < page) return times;
+  }
 }
 
 export async function addLog(input: {

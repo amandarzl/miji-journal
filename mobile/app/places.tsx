@@ -10,8 +10,9 @@ import { appleMapsUrl, formatDistance, googleMapsUrl, kindLabel, telUrl, type Pl
 import PlacesMap from "@/src/features/places/PlacesMap";
 import { setPickedPlace } from "@/src/features/places/picker";
 import type { IconName } from "@/src/Icon";
-import { C, CARE_COLORS } from "@/src/theme";
+import { C, CARE_COLORS, themed, useTheme } from "@/src/theme";
 import { Button, ErrorText, IconTile, styles } from "@/src/ui";
+import { SavedToast } from "@/src/Toast";
 
 type State =
   | { phase: "locating" }
@@ -27,11 +28,11 @@ const FILTERS: { label: string; kind: PlaceKind | null }[] = [
   { label: "Vets", kind: "vet" },
 ];
 
-const KIND_LOOK: Record<PlaceKind, { icon: IconName; bg: string; ink: string }> = {
+const KIND_LOOK: Record<PlaceKind, { icon: IconName; bg: string; ink: string }> = themed(() => ({
   pet_store: { icon: "store", ...CARE_COLORS.walk },
   groomer: { icon: "groomer", ...CARE_COLORS.sleep },
   vet: { icon: "health", ...CARE_COLORS.health },
-};
+}));
 
 const openSystemMaps = (url: string) => Linking.openURL(url).catch(() => {});
 const searchUrl = () =>
@@ -39,6 +40,7 @@ const searchUrl = () =>
 
 /** Pet stores + vets near you. `?pick=1` means we were opened from the appointment form to choose a place. */
 export default function PlacesScreen() {
+  useTheme();
   const { pick } = useLocalSearchParams<{ pick?: string }>();
   const picking = pick === "1";
   const [state, setState] = useState<State>({ phase: "locating" });
@@ -134,66 +136,70 @@ export default function PlacesScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      {state.note ? <Text style={[styles.muted, { marginBottom: 8 }]}>{state.note}</Text> : null}
-      {state.note?.startsWith("Saved list") ? <Button title="Refresh list" secondary onPress={refresh} /> : null}
-      <PlacesMap origin={state.origin} places={shown} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
+    <View style={{ flex: 1, backgroundColor: "transparent" }}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {state.note ? <Text style={[styles.muted, { marginBottom: 8 }]}>{state.note}</Text> : null}
+        {state.note?.startsWith("Saved list") ? <Button title="Refresh list" secondary onPress={refresh} /> : null}
+        <PlacesMap origin={state.origin} places={shown} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
 
-      <View style={[styles.row, { flexWrap: "wrap", marginTop: 12 }]}>
-        {FILTERS.map((f) => (
+        <View style={[styles.row, { flexWrap: "wrap", marginTop: 12 }]}>
+          {FILTERS.map((f) => (
+            <Pressable
+              key={f.label}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === f.kind }}
+              onPress={() => setFilter(f.kind)}
+              style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, filter === f.kind && styles.cardSelected]}>
+              <Text>{f.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <Text style={styles.h2}>Closest to you</Text>
+        {shown.length === 0 && (
+          <Text style={styles.muted}>
+            Nothing found within about 5 km. OpenStreetMap coverage varies by area; try “Search in Maps”.
+          </Text>
+        )}
+        {shown.map((p) => (
           <Pressable
-            key={f.label}
+            key={p.id}
             accessibilityRole="button"
-            accessibilityState={{ selected: filter === f.kind }}
-            onPress={() => setFilter(f.kind)}
-            style={[styles.card, { marginBottom: 0, paddingVertical: 8 }, filter === f.kind && styles.cardSelected]}>
-            <Text>{f.label}</Text>
+            accessibilityState={{ selected: p.id === selected?.id }}
+            onPress={() => setSelectedId(p.id)}
+            style={[styles.card, styles.row, { gap: 12 }, p.id === selected?.id && styles.cardSelected]}>
+            <IconTile {...KIND_LOOK[p.kind]} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: "700" }}>{p.name}</Text>
+              <Text style={styles.muted}>
+                {kindLabel(p.kind)}
+                {p.address ? ` · ${p.address}` : ""}
+              </Text>
+            </View>
+            <Text style={{ fontWeight: "700", color: C.softInk }}>{formatDistance(p.distanceM)}</Text>
           </Pressable>
         ))}
-      </View>
 
-      <Text style={styles.h2}>Closest to you</Text>
-      {shown.length === 0 && (
-        <Text style={styles.muted}>
-          Nothing found within about 5 km. OpenStreetMap coverage varies by area; try “Search in Maps”.
-        </Text>
-      )}
-      {shown.map((p) => (
-        <Pressable
-          key={p.id}
-          accessibilityRole="button"
-          accessibilityState={{ selected: p.id === selected?.id }}
-          onPress={() => setSelectedId(p.id)}
-          style={[styles.card, styles.row, { gap: 12 }, p.id === selected?.id && styles.cardSelected]}>
-          <IconTile {...KIND_LOOK[p.kind]} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: "700" }}>{p.name}</Text>
-            <Text style={styles.muted}>
-              {kindLabel(p.kind)}
-              {p.address ? ` · ${p.address}` : ""}
+        {selected && (
+          <View style={{ marginTop: 8 }}>
+            <Button title={picking ? "Use this place" : "Schedule a visit here"} onPress={choose} />
+            {selected.phone ? <Button title={`Call · ${selected.phone}`} secondary onPress={() => openSystemMaps(telUrl(selected.phone!))} /> : null}
+            <Button
+              title="Visit Maps for more details"
+              secondary
+              onPress={() => openSystemMaps(Platform.OS === "ios" ? appleMapsUrl(selected) : googleMapsUrl(selected))}
+            />
+            <Text style={[styles.muted, { fontSize: 12 }]}>
+              Maps shows the phone number, website, hours and route. miji can’t book for you, so call or visit, then save the confirmed time.
             </Text>
           </View>
-          <Text style={{ fontWeight: "700", color: "#435b4c" }}>{formatDistance(p.distanceM)}</Text>
-        </Pressable>
-      ))}
-
-      {selected && (
-        <View style={{ marginTop: 8 }}>
-          <Button title={picking ? "Use this place" : "Schedule a visit here"} onPress={choose} />
-          {selected.phone ? <Button title={`Call · ${selected.phone}`} secondary onPress={() => openSystemMaps(telUrl(selected.phone!))} /> : null}
-          <Button
-            title="Visit Maps for more details"
-            secondary
-            onPress={() => openSystemMaps(Platform.OS === "ios" ? appleMapsUrl(selected) : googleMapsUrl(selected))}
-          />
-          <Text style={[styles.muted, { fontSize: 12 }]}>
-            Maps shows the phone number, website, hours and route. miji can’t book for you, so call or visit, then save the confirmed time.
-          </Text>
-        </View>
-      )}
-      {/* With a place selected, "Visit Maps for more details" already opens Maps; this is only for an empty list. */}
-      {!selected ? <Button title="Search in Maps instead" secondary onPress={() => openSystemMaps(searchUrl())} /> : null}
-      <Text style={[styles.muted, { marginTop: 8, fontSize: 12 }]}>Places from OpenStreetMap contributors.</Text>
-    </ScrollView>
+        )}
+        {/* With a place selected, "Visit Maps for more details" already opens Maps; this is only for an empty list. */}
+        {!selected ? <Button title="Search in Maps instead" secondary onPress={() => openSystemMaps(searchUrl())} /> : null}
+        <Text style={[styles.muted, { marginTop: 8, fontSize: 12 }]}>Places from OpenStreetMap contributors.</Text>
+      </ScrollView>
+      {/* A visit scheduled from here closes back onto this page. */}
+      <SavedToast />
+    </View>
   );
 }

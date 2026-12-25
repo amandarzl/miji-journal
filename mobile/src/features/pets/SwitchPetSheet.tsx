@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, View } from "@/components/Themed";
 import { Icon } from "@/src/Icon";
 import { PetAvatar } from "@/src/PetAvatar";
-import { C } from "@/src/theme";
+import { C, themed } from "@/src/theme";
 import { Button, IconButton, styles } from "@/src/ui";
 
 import { ageLabel } from "./logic";
@@ -61,7 +61,7 @@ export function SwitchPetSheet({ visible, onClose }: { visible: boolean; onClose
   );
 }
 
-const look = StyleSheet.create({
+const look = themed(() => StyleSheet.create({
   sheet: { maxHeight: "85%", paddingHorizontal: 20, paddingTop: 12, borderTopLeftRadius: 30, borderTopRightRadius: 30, backgroundColor: C.sheet },
-  grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 8, backgroundColor: "#aebbb0" },
-});
+  grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 8, backgroundColor: C.grabber },
+}));

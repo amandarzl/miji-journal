@@ -10,6 +10,7 @@ import { Text, View } from "@/components/Themed";
 import { Icon, type IconName } from "@/src/Icon";
 import { isVideo } from "@/src/features/moments/api";
 import { dragBox, type Box, type Part } from "@/src/features/moments/crop";
+import { themed } from "@/src/theme";
 
 function Video({ url }: { url: string }) {
   const player = useVideoPlayer(url, (p) => p.play());
@@ -180,7 +181,7 @@ export function Viewer({ urls, index, onClose, onCrop }: Props) {
   );
 }
 
-const full = StyleSheet.create({
+const full = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#000000" },
   area: { flex: 1, marginHorizontal: 24, alignItems: "center", justifyContent: "center", backgroundColor: "transparent" },
   frame: { position: "absolute", borderWidth: 2, borderColor: "#ffffff" },
@@ -192,4 +193,4 @@ const full = StyleSheet.create({
   bottom: { position: "absolute", alignSelf: "center", backgroundColor: "transparent" },
   round: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(40, 40, 40, 0.7)" },
   caption: { color: "#ffffff", fontSize: 13 },
-});
+}));

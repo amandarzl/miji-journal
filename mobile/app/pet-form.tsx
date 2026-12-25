@@ -15,9 +15,11 @@ import { DateField } from "@/src/DateField";
 import { parseWeightInput, weightInputValue } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
 import { Button, ChoiceChips, ErrorText, Field, styles } from "@/src/ui";
+import { useTheme } from "@/src/theme";
 
 /** Add a pet, or edit one when opened with ?id=<petId>. */
 export default function PetForm() {
+  useTheme();
   useStandaloneRedirect();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { pets, addPet, updatePet } = usePets();

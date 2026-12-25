@@ -7,10 +7,11 @@ import { AuthButton, AuthField, AuthLayout } from "@/src/features/auth/AuthLayou
 import { signInWithEmail } from "@/src/features/auth/email";
 import { signInWithGoogle } from "@/src/features/auth/google";
 import { emailProblem } from "@/src/features/auth/validate";
-import { C } from "@/src/theme";
+import { C, useTheme } from "@/src/theme";
 import { ErrorText, styles } from "@/src/ui";
 
 export default function SignIn() {
+  useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

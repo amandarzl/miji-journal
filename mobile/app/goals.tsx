@@ -8,6 +8,7 @@ import { DurationField } from "@/src/DurationField";
 import { fetchGoals, saveGoals } from "@/src/features/care/api";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { Button, ErrorText, Field, styles } from "@/src/ui";
+import { useTheme } from "@/src/theme";
 
 const intIn = (raw: string, min: number, max: number) => {
   const n = Number(raw.trim());
@@ -15,6 +16,7 @@ const intIn = (raw: string, min: number, max: number) => {
 };
 
 export default function GoalsScreen() {
+  useTheme();
   useStandaloneRedirect();
   const { pet } = usePets();
   const [activity, setActivity] = useState<number | null>(null); // minutes

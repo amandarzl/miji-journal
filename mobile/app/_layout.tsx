@@ -3,7 +3,7 @@ import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { useFonts } from 'expo-font';
-import { DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
@@ -16,12 +16,12 @@ import { useReminderSync } from '@/src/features/calendar/useReminderSync';
 import { PetProvider } from '@/src/features/pets/PetProvider';
 import { ProfileProvider, useProfile } from '@/src/features/profile/ProfileProvider';
 import { PrefsProvider } from '@/src/features/settings/prefs';
-import { C, fontFor } from '@/src/theme';
+import { C, fontFor, isDark, useTheme } from '@/src/theme';
 
-const theme = {
-  ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, primary: C.green, background: C.screen, card: C.screen, text: C.ink, border: C.line },
-};
+const navigationTheme = () => ({
+  ...(isDark ? DarkTheme : DefaultTheme),
+  colors: { ...(isDark ? DarkTheme : DefaultTheme).colors, primary: C.green, background: C.screen, card: C.screen, text: C.ink, border: C.line },
+});
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -34,6 +34,7 @@ export {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useTheme();
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
     DMSans_400Regular,
@@ -74,6 +75,7 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
+  useTheme();
   const { session, loading } = useAuth();
   const { onboarded, loading: profileLoading } = useProfile();
   useReminderSync();
@@ -104,8 +106,8 @@ function RootLayoutNav() {
   const start = !session ? "/welcome" : onboarded ? "/" : "/onboarding";
 
   return (
-    <ThemeProvider value={theme}>
-      <StatusBar style="dark" />
+    <ThemeProvider value={navigationTheme()}>
+      <StatusBar style={isDark ? "light" : "dark"} />
       {/* On iOS 26 and later headers are see-through by default and pages start underneath them, so the title would cover the content. */}
       <Stack screenOptions={{ headerTransparent: false, headerStyle: { backgroundColor: C.screen }, headerShadowVisible: false, headerTitleStyle: { fontFamily: fontFor('600') } }}>
         {/* First-time users: setup is a real page of its own; the Home tabs do not exist until it is finished. */}
@@ -115,7 +117,7 @@ function RootLayoutNav() {
         <Stack.Protected guard={!!session && onboarded} redirectTo={start}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="log" options={{ presentation: "modal", title: "Log care" }} />
-          <Stack.Screen name="settings" options={{ title: "Settings", headerBackButtonDisplayMode: "minimal" }} />
+          <Stack.Screen name="settings" options={{ headerShown: false }} />
           <Stack.Screen name="appointment" options={{ presentation: "modal", title: "Appointment" }} />
           <Stack.Screen name="appointment-details" options={{ presentation: "modal", headerShown: false }} />
           <Stack.Screen name="pet-members" options={{ presentation: "modal", title: "Sharing" }} />
@@ -137,6 +139,7 @@ function RootLayoutNav() {
         </Stack.Protected>
         {/* Signed in or not. Last, so it is never the screen the app opens on. */}
         <Stack.Screen name="privacy" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="terms" options={{ presentation: "modal", headerShown: false }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>

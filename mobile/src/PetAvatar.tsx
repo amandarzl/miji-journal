@@ -12,7 +12,7 @@ export function PetAvatar({ url, name, size = 48, radius = size / 2 }: { url?: s
     <View
       accessibilityLabel={`${name}, no photo yet`}
       style={{ width: size, height: size, borderRadius: radius, backgroundColor: C.avatar, alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ fontSize: size * 0.42, fontWeight: "700", color: "#72512f" }}>{name.trim().charAt(0).toUpperCase() || "?"}</Text>
+      <Text style={{ fontSize: size * 0.42, fontWeight: "700", color: C.warmInk }}>{name.trim().charAt(0).toUpperCase() || "?"}</Text>
     </View>
   );
 }

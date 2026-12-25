@@ -102,7 +102,7 @@ export function goalsMet(totals: Totals, goals: Goals): number {
  * Current streak = consecutive local days with at least one log, ending today.
  * If today has no log yet the streak is still alive when yesterday has one.
  */
-export function streak(logs: CareLog[], now: Date = new Date()): number {
+export function streak(logs: { logged_at: string }[], now: Date = new Date()): number {
   const days = new Set(logs.map((l) => dateKey(new Date(l.logged_at))));
   const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (!days.has(dateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
@@ -155,4 +155,25 @@ export function weekDots(logs: CareLog[], now: Date = new Date()): WeekDot[] {
     });
   }
   return dots;
+}
+
+/**
+ * The longest run of logged days ever, and whether the current run has just beaten the old best.
+ * A first-ever streak is not a "new" record, since there is nothing to beat yet.
+ */
+export function streakRecord(logs: { logged_at: string }[], now: Date = new Date()): { longest: number; isNew: boolean } {
+  const days = [...new Set(logs.map((l) => dateKey(new Date(l.logged_at))))].sort();
+  const runs: number[] = [];
+  let next = "";
+  for (const day of days) {
+    if (day === next) runs[runs.length - 1]++;
+    else runs.push(1);
+    const [y, m, d] = day.split("-").map(Number);
+    next = dateKey(new Date(y, m - 1, d + 1));
+  }
+  const longest = Math.max(0, ...runs);
+  const current = streak(logs, now);
+  // While a run is alive it is the last one, so everything before it is the old best.
+  const before = Math.max(0, ...runs.slice(0, -1));
+  return { longest, isNew: before > 0 && current > before };
 }

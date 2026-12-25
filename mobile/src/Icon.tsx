@@ -52,6 +52,13 @@ const ICONS = {
   crop: { ios: "crop", android: "crop", web: "crop" },
   collapse: { ios: "arrow.down.right.and.arrow.up.left", android: "close_fullscreen", web: "close_fullscreen" },
   flip: { ios: "arrow.triangle.2.circlepath.camera", android: "flip_camera_android", web: "flip_camera_android" },
+  sun: { ios: "sun.max", android: "light_mode", web: "light_mode" },
+  moon: { ios: "moon", android: "dark_mode", web: "dark_mode" },
+  phone: { ios: "iphone", android: "smartphone", web: "smartphone" },
+  shield: { ios: "shield", android: "shield", web: "shield" },
+  document: { ios: "doc.text", android: "description", web: "description" },
+  signOut: { ios: "rectangle.portrait.and.arrow.right", android: "logout", web: "logout" },
+  bell: { ios: "bell", android: "notifications_active", web: "notifications_active" },
   down: { ios: "chevron.down", android: "expand_more", web: "expand_more" },
 } satisfies Record<string, SymbolViewProps["name"]>;
 

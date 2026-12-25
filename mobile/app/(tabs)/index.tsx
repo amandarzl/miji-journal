@@ -16,7 +16,8 @@ import { usePets } from "@/src/features/pets/PetProvider";
 import { Icon } from "@/src/Icon";
 import { SwitchPetSheet } from "@/src/features/pets/SwitchPetSheet";
 import { PetAvatar } from "@/src/PetAvatar";
-import { C, CARE_COLORS, SHADOW } from "@/src/theme";
+import { SavedToast } from "@/src/Toast";
+import { C, CARE_COLORS, SHADOW, themed, useTheme } from "@/src/theme";
 import { useProfile } from "@/src/features/profile/ProfileProvider";
 import { LoadError, Button, ErrorText, IconTile, styles } from "@/src/ui";
 import { usePrefs, useTimeOf } from "@/src/features/settings/prefs";
@@ -36,12 +37,13 @@ function TextLink({ title, onPress }: { title: string; onPress: () => void }) {
 }
 
 export default function Home() {
+  useTheme();
   const timeOf = useTimeOf();
   const { prefs } = usePrefs();
   const { profile } = useProfile();
   const { session } = useAuth();
   const { pet, loading: petsLoading, error: petsError, retry } = usePets();
-  const { logs, goals, loading, error } = useCare();
+  const { logs, history, goals, loading, error } = useCare();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [switching, setSwitching] = useState(false);
   const insets = useSafeAreaInsets();
@@ -80,7 +82,7 @@ export default function Home() {
   const timeline = todayTimeline(logs, appointments, now, prefs.weightUnit);
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: "transparent" }}>
       {focused ? <StatusBar style="light" /> : null}
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <View style={[home.header, { paddingTop: insets.top + 20 }]}>
@@ -147,7 +149,7 @@ export default function Home() {
             })}
           </View>
           <View style={home.sectionHead}>
-            <Text style={styles.muted}>🔥 {streak(logs)}-day streak</Text>
+            <Text style={styles.muted}>🔥 {streak(history)}-day streak</Text>
             <TextLink title="Edit daily goals" onPress={() => router.push("/goals")} />
           </View>
 
@@ -214,7 +216,7 @@ export default function Home() {
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" onPress={() => router.push("/places")} style={home.stores}>
-            <IconTile icon="pin" bg={C.card} ink="#72512f" size={48} />
+            <IconTile icon="pin" bg={C.card} ink={C.warmInk} size={48} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: "700" }}>Nearby pet stores</Text>
               <Text style={{ color: C.sandInk }}>Find supplies and plan a store visit.</Text>
@@ -225,7 +227,8 @@ export default function Home() {
       </ScrollView>
 
       <SwitchPetSheet visible={switching} onClose={() => setSwitching(false)} />
-    </>
+      <SavedToast />
+    </View>
   );
 }
 
@@ -251,7 +254,7 @@ const openTagFinder = () => {
   if (TAG_FINDER) Linking.openURL(TAG_FINDER.url).catch(() => Alert.alert(TAG_FINDER.failed[0], TAG_FINDER.failed[1]));
 };
 
-const home = StyleSheet.create({
+const home = themed(() => StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.green, paddingHorizontal: 20, paddingBottom: 80 },
   headerOverscroll: { position: "absolute", left: 0, right: 0, top: -800, height: 801, backgroundColor: C.green },
   headerRingClip: { ...StyleSheet.absoluteFill, overflow: "hidden" },
@@ -261,7 +264,7 @@ const home = StyleSheet.create({
   body: { marginTop: -56, paddingHorizontal: 20 },
   petCard: { flexDirection: "row", alignItems: "center", gap: 16, padding: 16, borderRadius: 28, backgroundColor: C.card, ...SHADOW.raised },
   petName: { fontSize: 22, fontWeight: "600", letterSpacing: -0.6 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#f2f3ef" },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: C.chip },
   eyebrow: { marginTop: 28, fontSize: 12, fontWeight: "600", letterSpacing: 1.6, textTransform: "uppercase", color: C.muted },
   sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   section: { marginTop: 16, marginBottom: 6 },
@@ -276,4 +279,4 @@ const home = StyleSheet.create({
   event: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16 },
   done: { width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "#4e765f" },
   stores: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 16, borderRadius: 24, backgroundColor: C.sand },
-});
+}));

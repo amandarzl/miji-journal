@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, View } from "@/components/Themed";
 import { Icon, type IconName } from "@/src/Icon";
-import { C, SHADOW, fontFor } from "@/src/theme";
+import { C, SHADOW, fontFor, themed } from "@/src/theme";
 
 /** Small label + big title at the top of a tab, which has no navigator header. Includes the space for the status bar. */
 export function PageHeader({ eyebrow, title, action }: { eyebrow: string; title: string; action?: ReactNode }) {
@@ -82,7 +82,7 @@ export function Field({ label, ...props }: { label: string } & TextInputProps) {
     <View style={{ marginBottom: 12 }}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        placeholderTextColor="#6b7a72"
+        placeholderTextColor={C.placeholder}
         {...props}
         style={[styles.input, styles.inputText, props.style]}
         accessibilityLabel={label}
@@ -137,7 +137,7 @@ export function ErrorText({ children }: { children?: string }) {
   ) : null;
 }
 
-export const styles = StyleSheet.create({
+export const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, padding: 20 },
   // For ScrollView/SectionList contentContainerStyle: must NOT have flex:1, or the content is squeezed into one screen and cannot scroll.
   content: { padding: 20, paddingBottom: 48 },
@@ -162,4 +162,4 @@ export const styles = StyleSheet.create({
   label: { fontWeight: "600", color: C.greenText, marginBottom: 4 },
   input: { minHeight: 44, backgroundColor: C.card, borderWidth: 1, borderColor: C.inputLine, borderRadius: 12, paddingHorizontal: 12 },
   inputText: { color: C.ink, fontFamily: fontFor("400"), fontSize: 16 },
-});
+}));

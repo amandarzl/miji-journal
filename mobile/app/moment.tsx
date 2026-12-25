@@ -18,7 +18,7 @@ import { RecordingBar } from "@/src/features/moments/RecordingBar";
 import { fetchMoment, MAX_PHOTOS, saveMoment, searchSongs, type Moment, type NoteAudio, type NotePhoto, type Song } from "@/src/features/moments/api";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { useTimeOf } from "@/src/features/settings/prefs";
-import { C, SHADOW } from "@/src/theme";
+import { C, SHADOW, themed, useTheme } from "@/src/theme";
 import { Button, ErrorText, Field, IconButton, styles } from "@/src/ui";
 
 const MAX_VOICE = 300; // seconds
@@ -34,6 +34,7 @@ async function currentPlace(): Promise<string | null> {
 
 /** Write a note in the current pet's Journal, edit one with ?id=, or add to one with ?parent=. ?collection=<id> starts a new one there. */
 export default function NoteEditor() {
+  useTheme();
   const { pet: current, pets } = usePets();
   const { session } = useAuth();
   const insets = useSafeAreaInsets();
@@ -492,7 +493,7 @@ export default function NoteEditor() {
   );
 }
 
-const editor = StyleSheet.create({
+const editor = themed(() => StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   meta: { fontSize: 13, color: C.muted, textDecorationLine: "underline" },
   card: { flex: 1, marginHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: C.inputLine, backgroundColor: C.journal, overflow: "hidden" },
@@ -506,4 +507,4 @@ const editor = StyleSheet.create({
   save: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: C.green },
   shade: { flex: 1, backgroundColor: "rgba(36, 55, 47, 0.3)" },
   dialog: { marginHorizontal: 20, borderRadius: 24, padding: 18, backgroundColor: C.card, ...SHADOW.raised },
-});
+}));

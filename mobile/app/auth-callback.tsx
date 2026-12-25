@@ -5,7 +5,7 @@ import { ActivityIndicator } from "react-native";
 import { Text, View } from "@/components/Themed";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { supabase } from "@/src/lib/supabase";
-import { C } from "@/src/theme";
+import { C, useTheme } from "@/src/theme";
 import { Button, styles } from "@/src/ui";
 
 /** Google sign-in reads its own code in google.ts; give it this long before treating the link as an email one. */
@@ -13,6 +13,7 @@ const WAIT = 3000;
 
 // Where the Google redirect and the "confirm your email" link land (miji-journal://auth-callback).
 export default function AuthCallback() {
+  useTheme();
   const { session } = useAuth();
   const params = useLocalSearchParams<{ code?: string; error_description?: string }>();
   const [stuck, setStuck] = useState(false); // nothing signed us in

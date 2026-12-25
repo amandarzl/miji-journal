@@ -7,9 +7,11 @@ import { AuthButton, AuthField, AuthLayout } from "@/src/features/auth/AuthLayou
 import { resetPassword, sendResetCode } from "@/src/features/auth/email";
 import { emailProblem, passwordProblem } from "@/src/features/auth/validate";
 import { ErrorText } from "@/src/ui";
+import { useTheme } from "@/src/theme";
 
 /** Two steps on one page: ask for a code by email, then type it with the new password. */
 export default function ForgotPassword() {
+  useTheme();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");

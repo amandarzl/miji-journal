@@ -21,11 +21,14 @@ import { DateField } from "@/src/DateField";
 import { DurationField } from "@/src/DurationField";
 import { usePrefs } from "@/src/features/settings/prefs";
 import { Button, ErrorText, Field, styles } from "@/src/ui";
+import { announceSaved } from "@/src/Toast";
+import { useTheme } from "@/src/theme";
 
 const SAVED_PLACE_ID = "saved"; // a place that came from the stored appointment, not from the map
 
 /** New appointment, or edit an existing one when opened with ?id=<appointmentId>. */
 export default function AppointmentForm() {
+  useTheme();
   const { pet, pets } = usePets();
   const { prefs } = usePrefs();
   const params = useLocalSearchParams<{ date?: string; id?: string; title?: string }>();
@@ -124,6 +127,7 @@ export default function AppointmentForm() {
       Alert.alert("Reminders are off", "The appointment was saved, but notifications are disabled for miji. Enable them in your phone settings to get reminders.", [{ text: "OK", onPress: () => router.back() }]);
       return;
     }
+    announceSaved(editingId ? "Appointment updated" : "Appointment saved");
     router.back();
   };
 

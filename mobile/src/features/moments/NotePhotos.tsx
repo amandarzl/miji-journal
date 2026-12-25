@@ -4,7 +4,7 @@ import { StyleSheet } from "react-native";
 import { Text, View } from "@/components/Themed";
 import { Media } from "@/src/features/moments/Media";
 import { Viewer } from "@/src/features/moments/Viewer";
-import { C } from "@/src/theme";
+import { C, themed } from "@/src/theme";
 import { styles } from "@/src/ui";
 
 /** A note's photos and videos as small upright tiles, side by side. A tap shows them full screen. */
@@ -28,6 +28,6 @@ export function NotePhotos({ urls, label, onCrop }: { urls: (string | null)[]; l
   );
 }
 
-const grid = StyleSheet.create({
+const grid = themed(() => StyleSheet.create({
   box: { width: 104, aspectRatio: 3 / 4, borderRadius: 12, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: C.pill },
-});
+}));

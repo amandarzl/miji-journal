@@ -7,6 +7,7 @@ import { useAuth } from "@/src/features/auth/AuthProvider";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { supabase } from "@/src/lib/supabase";
 import { Button, ChoiceChips, ErrorText, Field, styles } from "@/src/ui";
+import { useTheme } from "@/src/theme";
 
 type Member = { member_id: string; member_email: string | null; member_name: string | null; member_role: string };
 type ShareRole = "caretaker" | "vet";
@@ -23,6 +24,7 @@ async function loadMembers(petId: string): Promise<Member[]> {
 
 /** Who can see and log for a pet. The owner can add people by email and remove them; anyone can leave a pet shared with them. */
 export default function PetMembers() {
+  useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { pets, refresh } = usePets();
   const { session } = useAuth();

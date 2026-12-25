@@ -4,10 +4,13 @@ import { useState } from "react";
 import { Text } from "@/components/Themed";
 import { AuthButton, AuthField, AuthLayout } from "@/src/features/auth/AuthLayout";
 import { signUpWithEmail } from "@/src/features/auth/email";
+import { LegalLinks } from "@/src/features/auth/LegalLinks";
 import { emailProblem, passwordProblem } from "@/src/features/auth/validate";
 import { ErrorText } from "@/src/ui";
+import { useTheme } from "@/src/theme";
 
 export default function SignUp() {
+  useTheme();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,6 +53,7 @@ export default function SignUp() {
           <AuthField label="Confirm Password" value={again} onChangeText={setAgain} secret autoComplete="new-password" onSubmitEditing={submit} />
           <ErrorText>{error}</ErrorText>
           <AuthButton title="Register" busy={busy} onPress={submit} />
+          <LegalLinks lead="By registering" />
         </>
       )}
     </AuthLayout>

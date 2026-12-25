@@ -3,7 +3,7 @@ import { Pressable, StyleSheet } from "react-native";
 
 import { Text, View } from "@/components/Themed";
 import { clock } from "@/src/features/moments/Attachments";
-import { C } from "@/src/theme";
+import { C, themed } from "@/src/theme";
 
 const SLOTS = 48;
 const CORAL = "#f2956f"; // the recording colour
@@ -36,11 +36,11 @@ export function RecordingBar({ millis, metering, onStop }: { millis: number; met
   );
 }
 
-const bar = StyleSheet.create({
+const bar = themed(() => StyleSheet.create({
   box: { flexDirection: "row", alignItems: "center", gap: 12, height: 56, paddingLeft: 8, paddingRight: 16, borderRadius: 28, borderWidth: 1, borderColor: C.inputLine, backgroundColor: C.card },
   stop: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: CORAL },
   square: { width: 14, height: 14, borderRadius: 3, backgroundColor: C.ink },
   wave: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 28, overflow: "hidden", backgroundColor: "transparent" },
   tick: { width: 2.5, height: 2.5, borderRadius: 2, backgroundColor: CORAL },
   time: { fontSize: 15, minWidth: 36, textAlign: "right" },
-});
+}));

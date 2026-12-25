@@ -13,13 +13,14 @@ import { NotePhotos } from "@/src/features/moments/NotePhotos";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { useTimeOf } from "@/src/features/settings/prefs";
 import { supabase } from "@/src/lib/supabase";
-import { C, SHADOW } from "@/src/theme";
+import { C, SHADOW, themed, useTheme } from "@/src/theme";
 import { Button, ErrorText, Field, IconButton, styles } from "@/src/ui";
 
 const dayOf = (at: string) => groupByDay([{ logged_at: at }])[0].label;
 
 /** Read one Journal note and the entries added to it. Its writer can change it from the ··· menu. */
 export default function Note() {
+  useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { pets } = usePets();
@@ -338,7 +339,7 @@ export default function Note() {
   );
 }
 
-const view = StyleSheet.create({
+const view = themed(() => StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", borderRadius: 26, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, paddingHorizontal: 4 },
   divider: { width: 1, height: 22, backgroundColor: C.line },
   bar: { justifyContent: "space-between", minHeight: 60, paddingVertical: 8 },
@@ -358,4 +359,4 @@ const view = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, paddingHorizontal: 18 },
   rule: { height: 1, backgroundColor: C.line, marginVertical: 4 },
   dialog: { marginHorizontal: 20, borderRadius: 24, padding: 18, backgroundColor: C.card, ...SHADOW.raised },
-});
+}));

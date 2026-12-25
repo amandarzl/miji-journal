@@ -15,8 +15,8 @@ import { openInMaps } from "@/src/features/places/openInMaps";
 import { telUrl } from "@/src/features/places/logic";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { Icon, type IconName } from "@/src/Icon";
-import { SavedNotice } from "@/src/SavedNotice";
-import { C, SHADOW } from "@/src/theme";
+import { SavedToast, Toast } from "@/src/Toast";
+import { C, SHADOW, themed, useTheme } from "@/src/theme";
 import { Button, ErrorText, styles } from "@/src/ui";
 import { usePrefs, useTimeOf } from "@/src/features/settings/prefs";
 
@@ -32,6 +32,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 /** Read, edit, complete / cancel / restore, and delete one appointment. Opened with ?id=<appointmentId>. */
 export default function AppointmentDetails() {
+  useTheme();
   const timeOf = useTimeOf();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { pets } = usePets();
@@ -106,7 +107,7 @@ export default function AppointmentDetails() {
     setSent("");
     const err = await addToGoogleCalendar(appointment.id);
     if (!err) {
-      setSent(appointment.google_event_id ? "Google Calendar updated." : "Added to your Google Calendar.");
+      setSent(appointment.google_event_id ? "Google Calendar updated" : "Added to your Google Calendar");
       setAppointment({ ...appointment, google_event_id: appointment.id });
     } else if (err !== "closed") Alert.alert("Google Calendar", err);
     setSending(false);
@@ -229,8 +230,6 @@ export default function AppointmentDetails() {
           <View style={look.sending}>
             <Text style={{ fontWeight: "600", color: C.greenText }}>Adding to Google Calendar…</Text>
           </View>
-        ) : sent ? (
-          <SavedNotice message={sent} onDone={() => setSent("")} />
         ) : null}
         {menu ? (
           <View accessibilityRole="menu" style={look.menu}>
@@ -251,11 +250,14 @@ export default function AppointmentDetails() {
           </Pressable>
         </View>
       </View>
+      {/* Sits just above the bottom buttons. */}
+      <Toast message={sent} onDone={() => setSent("")} bottom={insets.bottom + 76} />
+      <SavedToast bottom={insets.bottom + 76} />
     </View>
   );
 }
 
-const look = StyleSheet.create({
+const look = themed(() => StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 20, paddingBottom: 12 },
   heading: { flex: 1, fontSize: 20, fontWeight: "600", letterSpacing: -0.4 },
   edit: { height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: "center", backgroundColor: C.pill },
@@ -267,4 +269,4 @@ const look = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
   main: { flex: 1, minHeight: 52, borderRadius: 26, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: C.green, ...SHADOW.raised },
   more: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: C.pill },
-});
+}));

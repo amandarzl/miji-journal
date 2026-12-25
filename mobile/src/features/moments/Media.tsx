@@ -5,6 +5,7 @@ import { Image, Pressable, StyleSheet } from "react-native";
 import { View } from "@/components/Themed";
 import { Icon } from "@/src/Icon";
 import { isVideo } from "@/src/features/moments/api";
+import { themed } from "@/src/theme";
 
 function Frame({ url }: { url: string }) {
   const player = useVideoPlayer(url);
@@ -30,7 +31,7 @@ export function Media({ url, label, onOpen, onLongPress }: { url: string; label:
   );
 }
 
-const media = StyleSheet.create({
+const media = themed(() => StyleSheet.create({
   tile: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0, 0, 0, 0.55)" },
-});
+}));

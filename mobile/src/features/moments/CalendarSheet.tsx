@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, View } from "@/components/Themed";
 import { dateKey } from "@/src/features/care/logic";
 import { fetchMoments, isVideo, type Moment } from "@/src/features/moments/api";
-import { C } from "@/src/theme";
+import { C, themed } from "@/src/theme";
 import { ErrorText, IconButton, styles } from "@/src/ui";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -122,11 +122,11 @@ export function CalendarSheet({ petId, collectionId, title, onPick, onClose }: P
   );
 }
 
-const sheet = StyleSheet.create({
+const sheet = themed(() => StyleSheet.create({
   weekdays: { paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   week: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 8 },
   cell: { width: `${100 / 7}%`, height: 56, alignItems: "center", justifyContent: "center" },
   day: { width: 46, height: 46, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent" },
   today: { borderRadius: 23, borderColor: C.coin },
   photo: { width: "100%", height: "100%" },
-});
+}));
