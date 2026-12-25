@@ -1,5 +1,7 @@
 // Email and password accounts, through Supabase. Each function returns an error message, or null on success;
 // the AuthProvider picks up a new session by itself.
+import * as AuthSession from "expo-auth-session";
+
 import { supabase } from "@/src/lib/supabase";
 
 const clean = (email: string) => email.trim().toLowerCase();
@@ -14,7 +16,9 @@ export async function signInWithEmail(email: string, password: string): Promise<
 
 /** `confirm` is true when the person has to tap the link in their email before signing in. */
 export async function signUpWithEmail(name: string, email: string, password: string): Promise<{ error: string | null; confirm: boolean }> {
-  const { data, error } = await supabase.auth.signUp({ email: clean(email), password, options: { data: { full_name: name.trim() } } });
+  // The link in the email comes back to the app, at the same address Google sign-in uses.
+  const emailRedirectTo = AuthSession.makeRedirectUri({ path: "auth-callback" });
+  const { data, error } = await supabase.auth.signUp({ email: clean(email), password, options: { data: { full_name: name.trim() }, emailRedirectTo } });
   return { error: error?.message ?? null, confirm: !error && !data.session };
 }
 

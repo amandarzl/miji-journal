@@ -1,15 +1,21 @@
-import { router } from "expo-router";
-import { useEffect } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { ActivityIndicator } from "react-native";
 
-import { View } from "@/components/Themed";
+import { Text, View } from "@/components/Themed";
 import { useAuth } from "@/src/features/auth/AuthProvider";
-import { styles } from "@/src/ui";
+import { supabase } from "@/src/lib/supabase";
+import { C } from "@/src/theme";
+import { Button, styles } from "@/src/ui";
 
-// Landing route for the Google redirect (miji-journal://auth-callback). The code/token in the URL is read
-// by google.ts; this screen only exists so the router doesn't show "not found" while that finishes.
+/** Google sign-in reads its own code in google.ts; give it this long before treating the link as an email one. */
+const WAIT = 3000;
+
+// Where the Google redirect and the "confirm your email" link land (miji-journal://auth-callback).
 export default function AuthCallback() {
   const { session } = useAuth();
+  const params = useLocalSearchParams<{ code?: string; error_description?: string }>();
+  const [stuck, setStuck] = useState(false); // nothing signed us in
 
   // Once signed in (or already signed in, when only asking for calendar permission), don't stay here.
   useEffect(() => {
@@ -18,9 +24,33 @@ export default function AuthCallback() {
     else router.replace("/");
   }, [session]);
 
+  // An email link signs in by its code, on the phone that registered. Anywhere else the email is still confirmed.
+  useEffect(() => {
+    if (session) return;
+    const timer = setTimeout(async () => {
+      try {
+        if (params.code && !(await supabase.auth.exchangeCodeForSession(params.code)).error) return;
+      } catch {
+        // fall through to the message below
+      }
+      setStuck(true);
+    }, WAIT);
+    return () => clearTimeout(timer);
+  }, [session, params.code]);
+
   return (
-    <View style={[styles.screen, { justifyContent: "center" }]}>
-      <ActivityIndicator />
+    <View style={[styles.screen, { justifyContent: "center", gap: 12 }]}>
+      {stuck && !session ? (
+        <>
+          <Text accessibilityRole="header" style={[styles.h1, { textAlign: "center" }]}>
+            {params.error_description ? "That link didn’t work" : "Email confirmed"}
+          </Text>
+          <Text style={[styles.muted, { textAlign: "center" }]}>{params.error_description ?? "You can sign in now."}</Text>
+          <Button title="Go to sign in" onPress={() => router.replace("/sign-in")} />
+        </>
+      ) : (
+        <ActivityIndicator color={C.green} />
+      )}
     </View>
   );
 }
