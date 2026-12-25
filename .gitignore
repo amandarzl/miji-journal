@@ -5,6 +5,4 @@ server/.env
 server/node_modules
 node_modules
 
-# Design files: kept on this computer only
-design-templates/
 
