@@ -17,6 +17,7 @@ export type Appointment = {
   place_phone: string | null;
   place_website: string | null;
   notes: string | null;
+  google_event_id?: string | null; // set once it is in Google Calendar
 };
 
 /** Parse "YYYY-MM-DD" + "HH:MM" as LOCAL time. Returns null for anything invalid (incl. 2026-02-31). */

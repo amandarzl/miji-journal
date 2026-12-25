@@ -1,11 +1,10 @@
 import { Router } from "express";
-import { CalendarController } from "../controllers/calendar.controller";
+import { sync } from "../controllers/calendar.controller";
 import { requireAuth } from "../middlewares/auth.middleware";
 
 const router = Router();
-const calendarController = new CalendarController();
 
 // POST /api/calendar/sync
-router.post("/sync", requireAuth, calendarController.syncAppointment);
+router.post("/sync", requireAuth, sync);
 
 export default router;

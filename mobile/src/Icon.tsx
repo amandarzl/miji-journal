@@ -44,6 +44,8 @@ const ICONS = {
   play: { ios: "play.fill", android: "play_arrow", web: "play_arrow" },
   pause: { ios: "pause.fill", android: "pause", web: "pause" },
   stop: { ios: "stop.fill", android: "stop", web: "stop" },
+  done: { ios: "checkmark.circle", android: "check_circle", web: "check_circle" },
+  eventOff: { ios: "calendar.badge.minus", android: "event_busy", web: "event_busy" },
   down: { ios: "chevron.down", android: "expand_more", web: "expand_more" },
 } satisfies Record<string, SymbolViewProps["name"]>;
 

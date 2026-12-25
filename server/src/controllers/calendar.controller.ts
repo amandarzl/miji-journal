@@ -1,63 +1,24 @@
 import { Request, Response } from "express";
-import { CalendarService } from "../services/calendar.service";
+import { CalendarError, syncAppointment } from "../services/calendar.service";
 
-const calendarService = new CalendarService();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export class CalendarController {
-  public syncAppointment = async (
-    req: Request,
-    res: Response,
-  ): Promise<void> => {
-    try {
-      const userId = req.user?.id;
-      if (!userId) {
-        res.status(401).json({ error: "Unauthorized user context" });
-        return;
-      }
-
-      const {
-        appointmentId,
-        petId,
-        title,
-        description,
-        startTime,
-        endTime,
-        googleAccessToken,
-      } = req.body;
-
-      if (
-        !appointmentId ||
-        !petId ||
-        !title ||
-        !startTime ||
-        !endTime ||
-        !googleAccessToken
-      ) {
-        res.status(400).json({
-          error:
-            "Missing required fields: appointmentId, petId, title, startTime, endTime, googleAccessToken",
-        });
-        return;
-      }
-
-      const result = await calendarService.syncAppointmentToGoogle(userId, {
-        appointmentId,
-        petId,
-        title,
-        description,
-        startTime,
-        endTime,
-        googleAccessToken,
-      });
-
-      res.status(200).json({
-        message: "Appointment successfully synced to Google Calendar",
-        data: result,
-      });
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Internal server error";
-      res.status(500).json({ error: message });
+/** POST /api/calendar/sync with { appointmentId, googleAccessToken }. */
+export async function sync(req: Request, res: Response): Promise<void> {
+  const { appointmentId, googleAccessToken } = req.body ?? {};
+  if (typeof appointmentId !== "string" || !UUID.test(appointmentId) || typeof googleAccessToken !== "string" || !googleAccessToken) {
+    res.status(400).json({ error: "appointmentId and googleAccessToken are required." });
+    return;
+  }
+  try {
+    const googleEventId = await syncAppointment(req.token!, appointmentId.toLowerCase(), googleAccessToken);
+    res.status(200).json({ googleEventId });
+  } catch (error) {
+    if (error instanceof CalendarError) {
+      res.status(error.status).json({ error: error.message, code: error.code });
+      return;
     }
-  };
+    console.error("Calendar sync failed:", error instanceof Error ? error.message : error);
+    res.status(500).json({ error: "The calendar server had a problem. Try again." });
+  }
 }

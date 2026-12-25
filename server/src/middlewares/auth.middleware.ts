@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { User } from "@supabase/supabase-js";
-import { supabaseAdmin } from "../config/supabase";
+import { clientFor } from "../config/supabase";
 
 declare global {
   namespace Express {
@@ -26,7 +26,7 @@ export const requireAuth = async (
     }
 
     const token = authHeader.split(" ")[1];
-    const { data, error } = await supabaseAdmin.auth.getUser(token);
+    const { data, error } = await clientFor(token).auth.getUser(token);
 
     if (error || !data.user) {
       res.status(401).json({ error: "Invalid or expired Supabase JWT" });

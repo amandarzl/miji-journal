@@ -50,7 +50,7 @@ export async function addAppointment(input: {
 }
 
 const COLUMNS =
-  "id, pet_id, title, start_time, end_time, status, reminder_minutes, place_name, place_address, place_lat, place_lon, place_phone, place_website, notes";
+  "id, pet_id, title, start_time, end_time, status, reminder_minutes, place_name, place_address, place_lat, place_lon, place_phone, place_website, notes, google_event_id";
 
 export async function fetchAppointment(id: string): Promise<Appointment | null> {
   const { data, error } = await supabase.from("appointments").select(COLUMNS).eq("id", id).maybeSingle();

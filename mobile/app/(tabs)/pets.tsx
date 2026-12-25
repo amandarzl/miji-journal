@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Animated, BackHandler, Easing, Pressable, ScrollView, StyleSheet } from "react-native";
+import { useCallback, useState } from "react";
+import { Alert, BackHandler, Pressable, ScrollView, StyleSheet } from "react-native";
 
 import { Text, View } from "@/components/Themed";
 import { firstName } from "@/src/features/home/logic";
@@ -14,8 +14,8 @@ import { useProfile } from "@/src/features/profile/ProfileProvider";
 import { formatWeight } from "@/src/features/settings/logic";
 import { usePrefs } from "@/src/features/settings/prefs";
 import { useAuth } from "@/src/features/auth/AuthProvider";
-import { C } from "@/src/theme";
 import { Button, LoadError, NoPet, PageHeader, styles } from "@/src/ui";
+import { SavedNotice } from "@/src/SavedNotice";
 
 /** "2022-03-01" -> "Mar 1, 2022" in the phone's own style; null when blank. */
 const birthday = (date: string | null) => (date ? new Date(`${date}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : null);
@@ -123,7 +123,7 @@ function PetProfile({ pet }: { pet: Pet }) {
         menu={menu}
         onMenu={setMenu}
       />
-      {saved ? <SavedNotice onDone={() => setBeforeEdit(null)} /> : null}
+      {saved ? <SavedNotice message="Profile changes saved." onDone={() => setBeforeEdit(null)} /> : null}
 
       <View style={look.panel}>
         {tab === "About" ? (
@@ -181,48 +181,9 @@ function PetProfile({ pet }: { pet: Pet }) {
   );
 }
 
-/** Shown for 3 seconds, counted from when this screen is back in view. Then its opacity drops to 0, and after that its space closes so the page below glides up. */
-function SavedNotice({ onDone }: { onDone: () => void }) {
-  const [opacity] = useState(() => new Animated.Value(1));
-  const [space] = useState(() => new Animated.Value(1)); // 1 = full height, 0 = closed
-  const [height, setHeight] = useState<number | null>(null);
-  const done = useRef(onDone);
-  useEffect(() => {
-    done.current = onDone;
-  }, [onDone]);
-
-  useFocusEffect(
-    useCallback(() => {
-      opacity.setValue(1);
-      space.setValue(1);
-      const easing = Easing.inOut(Easing.ease);
-      // Height cannot be animated by the native driver, and one view cannot mix both kinds.
-      const hide = Animated.sequence([
-        Animated.timing(opacity, { toValue: 0, delay: 3000, duration: 1000, easing, useNativeDriver: false }),
-        Animated.timing(space, { toValue: 0, duration: 300, easing, useNativeDriver: false }),
-      ]);
-      hide.start(({ finished }) => {
-        if (finished) done.current();
-      });
-      return () => hide.stop();
-    }, [opacity, space]),
-  );
-
-  return (
-    <Animated.View style={{ overflow: "hidden", opacity, height: height === null ? undefined : Animated.multiply(space, height) }}>
-      <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={{ paddingTop: 14 }}>
-        <View accessibilityRole="alert" style={look.notice}>
-          <Text style={{ fontWeight: "600", color: C.greenText }}>Profile changes saved.</Text>
-        </View>
-      </View>
-    </Animated.View>
-  );
-}
-
 const look = StyleSheet.create({
   // Covers the whole page, under the card (which has a higher zIndex).
   backdrop: { ...StyleSheet.absoluteFill, zIndex: 1 },
-  notice: { padding: 12, borderRadius: 12, backgroundColor: C.pill },
   panel: { marginTop: 14, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: "#ebe2cf", backgroundColor: PAPER.page },
   panelTitle: { fontSize: 20, fontWeight: "700", letterSpacing: -0.4, color: PAPER.ink },
   detail: { flexDirection: "row", gap: 12, paddingVertical: 12 },

@@ -1,75 +1,61 @@
 import { google } from "googleapis";
-import { supabaseAdmin } from "../config/supabase";
+import { clientFor } from "../config/supabase";
 
-interface SyncAppointmentDTO {
-  appointmentId: string;
-  petId: string;
-  title: string;
-  description: string;
-  startTime: string;
-  endTime: string;
-  googleAccessToken: string;
-}
-
-export class CalendarService {
-  public async syncAppointmentToGoogle(
-    userId: string,
-    dto: SyncAppointmentDTO,
+export class CalendarError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public code?: "google", // "google": the app should ask for Google permission again
   ) {
-    try {
-      const oAuth2Client = new google.auth.OAuth2(
-        process.env.GOOGLE_CLIENT_ID,
-        process.env.GOOGLE_CLIENT_SECRET,
-      );
-
-      oAuth2Client.setCredentials({ access_token: dto.googleAccessToken });
-
-      const calendar = google.calendar({ version: "v3", auth: oAuth2Client });
-
-      const event = {
-        summary: `[MiJi Journal] ${dto.title}`,
-        description: dto.description,
-        start: {
-          dateTime: dto.startTime,
-          timeZone: "UTC",
-        },
-        end: {
-          dateTime: dto.endTime,
-          timeZone: "UTC",
-        },
-      };
-
-      const response = await calendar.events.insert({
-        calendarId: "primary",
-        requestBody: event,
-      });
-
-      const googleEventId = response.data.id;
-
-      if (!googleEventId) {
-        throw new Error("Failed to retrieve Google Event ID after insertion.");
-      }
-
-      const { data, error } = await supabaseAdmin
-        .from("appointments")
-        .update({ google_event_id: googleEventId })
-        .eq("id", dto.appointmentId)
-        .select()
-        .single();
-
-      if (error) {
-        throw new Error(`Database update failed: ${error.message}`);
-      }
-
-      return {
-        success: true,
-        googleEventId,
-        appointment: data,
-      };
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Unknown calendar sync error";
-      throw new Error(`CalendarService Error: ${errorMessage}`);
-    }
+    super(message);
   }
 }
+
+/** Put one appointment in the person's main Google Calendar, or update it if it is already there. */
+export async function syncAppointment(userToken: string, appointmentId: string, googleAccessToken: string): Promise<string> {
+  const supabase = clientFor(userToken);
+  // Read it as the person asking: row-level security hides other people's appointments.
+  const { data: appointment, error } = await supabase
+    .from("appointments")
+    .select("title, notes, start_time, end_time, place_name, place_address, pets(name)")
+    .eq("id", appointmentId)
+    .maybeSingle();
+  if (error) throw new Error(`Database read failed: ${error.message}`);
+  if (!appointment) throw new CalendarError("That appointment was not found.", 404);
+
+  const auth = new google.auth.OAuth2();
+  auth.setCredentials({ access_token: googleAccessToken });
+  const calendar = google.calendar({ version: "v3", auth });
+
+  // The event id comes from the appointment id, so adding twice never makes two events.
+  const eventId = appointmentId.replace(/-/g, "");
+  const pet = [appointment.pets].flat()[0]?.name;
+  const event = {
+    summary: `[MiJi Journal] ${appointment.title}${pet ? ` · ${pet}` : ""}`,
+    description: appointment.notes ?? "",
+    location: [appointment.place_name, appointment.place_address].filter(Boolean).join(", "),
+    start: { dateTime: appointment.start_time },
+    end: { dateTime: appointment.end_time },
+    status: "confirmed", // brings it back if it was deleted in Google Calendar
+  };
+
+  try {
+    try {
+      await calendar.events.insert({ calendarId: "primary", requestBody: { ...event, id: eventId } });
+    } catch (e) {
+      if (statusOf(e) !== 409) throw e; // 409: it is already there
+      await calendar.events.update({ calendarId: "primary", eventId, requestBody: event });
+    }
+  } catch (e) {
+    const status = statusOf(e);
+    if (status === 401) throw new CalendarError("Google permission expired. Try again.", 401, "google");
+    if (status === 403) throw new CalendarError(`Google refused: ${e instanceof Error ? e.message : "not allowed"}`, 403, "google");
+    throw e;
+  }
+
+  const saved = await supabase.from("appointments").update({ google_event_id: eventId }).eq("id", appointmentId);
+  if (saved.error) throw new Error(`Database update failed: ${saved.error.message}`);
+  return eventId;
+}
+
+const statusOf = (e: unknown) => Number((e as { code?: unknown; status?: unknown })?.status ?? (e as { code?: unknown })?.code);

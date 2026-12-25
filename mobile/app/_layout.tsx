@@ -113,7 +113,7 @@ function RootLayoutNav() {
           <Stack.Screen name="log" options={{ presentation: "modal", title: "Log care" }} />
           <Stack.Screen name="settings" options={{ presentation: "modal", title: "Settings" }} />
           <Stack.Screen name="appointment" options={{ presentation: "modal", title: "Appointment" }} />
-          <Stack.Screen name="appointment-details" options={{ presentation: "modal", title: "Appointment details" }} />
+          <Stack.Screen name="appointment-details" options={{ presentation: "modal", headerShown: false }} />
           <Stack.Screen name="pet-members" options={{ presentation: "modal", title: "Sharing" }} />
           <Stack.Screen name="places" options={{ presentation: "modal", title: "Pet stores" }} />
           <Stack.Screen name="moment" options={{ presentation: "modal", headerShown: false }} />

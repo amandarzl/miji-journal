@@ -1,17 +1,22 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Linking, ScrollView } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, View } from "@/components/Themed";
 import { deleteAppointment, fetchAppointment, setAppointmentStatus } from "@/src/features/calendar/api";
 import { shareAppointmentText, shareAsCalendarFile } from "@/src/features/calendar/exportIcs";
 import { petDetailRows } from "@/src/features/pets/logic";
 import { durationMinutes, reminderLabel, reminderStatus, statusLabel, type Appointment } from "@/src/features/calendar/logic";
+import { addToGoogleCalendar, CALENDAR_API } from "@/src/features/calendar/googleCalendar";
 import { cancelReminder, notificationsAllowed } from "@/src/features/calendar/reminders";
 import { duration } from "@/src/features/care/logic";
 import { openInMaps } from "@/src/features/places/openInMaps";
 import { telUrl } from "@/src/features/places/logic";
 import { usePets } from "@/src/features/pets/PetProvider";
+import { Icon, type IconName } from "@/src/Icon";
+import { SavedNotice } from "@/src/SavedNotice";
+import { C, SHADOW } from "@/src/theme";
 import { Button, ErrorText, styles } from "@/src/ui";
 import { usePrefs, useTimeOf } from "@/src/features/settings/prefs";
 
@@ -35,7 +40,21 @@ export default function AppointmentDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(""); // the notice after adding to Google
   const [allowed, setAllowed] = useState(true);
+  const [menu, setMenu] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  // Android's back button closes the menu first.
+  useEffect(() => {
+    if (!menu) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setMenu(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [menu]);
 
   // Reload on focus so changes made in the edit screen show up when we come back.
   useFocusEffect(
@@ -81,6 +100,18 @@ export default function AppointmentDetails() {
 
   const open = (url: string) => Linking.openURL(url).catch(() => setError("Couldn’t open that link on this phone."));
 
+  const toGoogle = async () => {
+    setSending(true);
+    setError("");
+    setSent("");
+    const err = await addToGoogleCalendar(appointment.id);
+    if (!err) {
+      setSent(appointment.google_event_id ? "Google Calendar updated." : "Added to your Google Calendar.");
+      setAppointment({ ...appointment, google_event_id: appointment.id });
+    } else if (err !== "closed") Alert.alert("Google Calendar", err);
+    setSending(false);
+  };
+
   const confirmCancel = () =>
     Alert.alert("Cancel this appointment?", "It stays in your list as cancelled, and its reminder is removed.", [
       { text: "Keep", style: "cancel" },
@@ -107,14 +138,56 @@ export default function AppointmentDetails() {
       },
     ]);
 
+  const share = () =>
+    Alert.alert("Share this appointment", undefined, [
+      { text: "Details as a message", onPress: () => shareAppointmentText(appointment, petName, petLines).catch(() => setError("Couldn’t open the share sheet.")) },
+      {
+        text: "Calendar file",
+        onPress: async () => {
+          if (!(await shareAsCalendarFile(appointment, petName, petLines))) setError("Couldn’t create the calendar file.");
+        },
+      },
+      { text: "Cancel", style: "cancel" },
+    ]);
+
+  const scheduled = appointment.status === "scheduled";
+
+  // One line of the ··· menu. The menu closes before the action runs.
+  const item = (icon: IconName, label: string, onPress: () => void, color: string = C.ink, off?: boolean) => (
+    <Pressable
+      accessibilityRole="menuitem"
+      accessibilityState={{ disabled: off }}
+      disabled={off}
+      onPress={() => {
+        setMenu(false);
+        onPress();
+      }}
+      style={[look.item, off && { opacity: 0.5 }]}>
+      <Icon name={icon} size={20} color={color} />
+      <Text style={{ flex: 1, fontWeight: "600", color }}>{label}</Text>
+      <Icon name="next" size={16} color={C.muted} />
+    </Pressable>
+  );
+
+  // An iPhone modal already sits below the status bar; Android's covers the whole screen.
+  const top = Platform.OS === "ios" ? 12 : insets.top + 8;
+
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.h1}>{appointment.title}</Text>
-      <Text style={[styles.muted, { marginBottom: 8 }]}>{statusLabel(appointment.status)}</Text>
+    <View style={{ flex: 1, backgroundColor: C.screen }}>
+      <View style={[look.header, { paddingTop: top }]}>
+        <Text style={look.heading}>Appointment details</Text>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.push({ pathname: "/appointment", params: { id: appointment.id } })} style={look.edit}>
+          <Text style={{ fontWeight: "600", color: C.greenText }}>Edit</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 8, paddingBottom: insets.bottom + 110 }]}>
       <ErrorText>{error}</ErrorText>
 
       <View style={styles.card}>
         {petName ? <Row label="Pet" value={petName} /> : null}
+        <Row label="Visit" value={appointment.title} />
+        {scheduled ? null : <Row label="Status" value={statusLabel(appointment.status)} />}
         <Row label="Date" value={start.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} />
         <Row label="Time" value={`${timeOf(appointment.start_time)} – ${timeOf(appointment.end_time)}`} />
         <Row label="Length" value={duration(durationMinutes(appointment))} />
@@ -148,31 +221,50 @@ export default function AppointmentDetails() {
         </View>
       ) : null}
 
-      <Button
-        title="Share details"
-        secondary
-        onPress={() => shareAppointmentText(appointment, petName, petLines).catch(() => setError("Couldn’t open the share sheet."))}
-      />
-      <Button
-        title="Add to Calendar"
-        secondary
-        onPress={async () => {
-          if (!(await shareAsCalendarFile(appointment, petName, petLines))) setError("Couldn’t create the calendar file.");
-        }}
-      />
-      <View style={{ height: 12 }} />
-      <Button title="Edit" disabled={busy} onPress={() => router.push({ pathname: "/appointment", params: { id: appointment.id } })} />
-      {appointment.status === "scheduled" ? (
-        <>
-          <Button title="Mark as completed" secondary disabled={busy} onPress={() => changeStatus("completed")} />
-          <Button title="Cancel appointment" secondary disabled={busy} onPress={confirmCancel} />
-        </>
-      ) : (
-        <Button title="Restore to scheduled" secondary disabled={busy} onPress={() => changeStatus("scheduled")} />
-      )}
-      <View style={{ height: 12 }} />
-      <Button title="Delete appointment" secondary disabled={busy} onPress={confirmDelete} />
-      <Button title="Close" secondary onPress={() => router.back()} />
-    </ScrollView>
+      </ScrollView>
+
+      {menu ? <Pressable accessibilityLabel="Close menu" onPress={() => setMenu(false)} style={look.shade} /> : null}
+      <View style={[look.dock, { paddingBottom: insets.bottom + 12 }]}>
+        {sending ? (
+          <View style={look.sending}>
+            <Text style={{ fontWeight: "600", color: C.greenText }}>Adding to Google Calendar…</Text>
+          </View>
+        ) : sent ? (
+          <SavedNotice message={sent} onDone={() => setSent("")} />
+        ) : null}
+        {menu ? (
+          <View accessibilityRole="menu" style={look.menu}>
+            <View style={look.grabber} />
+            {item("send", "Share appointment", share)}
+            {CALENDAR_API && scheduled ? item("calendar", appointment.google_event_id ? "Update Google Calendar" : "Add to Google Calendar", toGoogle, C.ink, sending || busy) : null}
+            {scheduled ? item("eventOff", "Cancel visit", confirmCancel, C.ink, busy) : null}
+            {item("trash", "Delete appointment", confirmDelete, C.danger, busy)}
+          </View>
+        ) : null}
+        <View style={[styles.row, { gap: 10, marginTop: 10 }]}>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => changeStatus(scheduled ? "completed" : "scheduled")} style={[look.main, busy && { opacity: 0.5 }]}>
+            <Icon name="done" size={20} color="#fff" />
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 16 }}>{scheduled ? "Mark completed" : "Restore to scheduled"}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={menu ? "Close menu" : "More"} accessibilityState={{ expanded: menu }} onPress={() => setMenu(!menu)} style={[look.more, menu && { backgroundColor: C.card }]}>
+            <Icon name={menu ? "close" : "more"} size={22} color={C.greenText} />
+          </Pressable>
+        </View>
+      </View>
+    </View>
   );
 }
+
+const look = StyleSheet.create({
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 20, paddingBottom: 12 },
+  heading: { flex: 1, fontSize: 20, fontWeight: "600", letterSpacing: -0.4 },
+  edit: { height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: "center", backgroundColor: C.pill },
+  shade: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(36, 55, 47, 0.3)" },
+  dock: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 4 },
+  sending: { padding: 12, borderRadius: 12, backgroundColor: C.pill },
+  menu: { marginTop: 10, borderRadius: 22, backgroundColor: C.card, paddingTop: 8, ...SHADOW.raised },
+  grabber: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: C.line, marginBottom: 2 },
+  item: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
+  main: { flex: 1, minHeight: 52, borderRadius: 26, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: C.green, ...SHADOW.raised },
+  more: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: C.pill },
+});

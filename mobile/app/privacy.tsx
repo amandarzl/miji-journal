@@ -7,7 +7,7 @@ const SECTIONS: { title: string; body: string }[] = [
   {
     title: "What miji keeps",
     body:
-      "Your account (the email and name from Google or Apple), and what you add: pets and their details (name, species, birthday, weight, rabies status, temperament, photo), care logs, daily goals, appointments, and the notes, photos, voice notes, songs, links, collections and place names you add to the Journal. When you search for a song, what you type is sent to Apple’s iTunes search.",
+      "Your account (the email and name from Google or Apple), and what you add: pets and their details (name, species, birthday, weight, rabies status, temperament, photo), care logs, daily goals, appointments, and the notes, photos, voice notes, songs, links, collections and place names you add to the Journal. When you search for a song, what you type is sent to Apple’s iTunes search. When you tap Add to Google Calendar, that appointment’s title, pet name, time, place and notes are sent through MiJi’s server to your Google Calendar. Google’s permission is not saved.",
   },
   {
     title: "Where it is stored",

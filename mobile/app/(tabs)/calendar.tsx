@@ -9,26 +9,34 @@ import { appointmentsOn, daysInMonthGrid, upcomingAppointments, type Appointment
 import { dateKey } from "@/src/features/care/logic";
 import { openInMaps } from "@/src/features/places/openInMaps";
 import { usePets } from "@/src/features/pets/PetProvider";
-import { Button, ErrorText, IconButton, IconTile, LoadError, NoPet, PageHeader, styles } from "@/src/ui";
+import { Button, ChoiceChips, ErrorText, IconButton, IconTile, LoadError, NoPet, PageHeader, styles } from "@/src/ui";
 import { C, SHADOW } from "@/src/theme";
 import { useTimeOf } from "@/src/features/settings/prefs";
 
+const TABS = [
+  { key: "upcoming", label: "Upcoming" },
+  { key: "completed", label: "Completed" },
+  { key: "cancelled", label: "Cancelled" },
+] satisfies { key: string; label: string }[];
+type Tab = (typeof TABS)[number]["key"];
+
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
-/** Tap opens the details modal (read, edit, complete, cancel, delete). `soon` is the "Coming up" look, which also shows the day. */
+/** Tap opens the details modal (read, edit, complete, cancel, delete). `soon` is the list look under the tabs, which also shows the day. */
 function AppointmentCard({ a, soon }: { a: Appointment; soon?: boolean }) {
   const timeOf = useTimeOf();
+  const cancelled = a.status === "cancelled";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${a.title}, ${timeOf(a.start_time)}. Open details`}
+      accessibilityLabel={`${a.title}, ${timeOf(a.start_time)}${cancelled ? ", cancelled" : ""}. Open details`}
       onPress={() => router.push({ pathname: "/appointment-details", params: { id: a.id } })}
-      style={[cal.item, { backgroundColor: soon ? C.sand : C.pill }, a.status !== "scheduled" && { opacity: 0.7 }]}>
+      style={[cal.item, { backgroundColor: cancelled ? C.line : soon && a.status === "scheduled" ? C.sand : C.pill }, a.status !== "scheduled" && { opacity: 0.7 }]}>
       <IconTile icon={a.status === "completed" ? "check" : a.place_name ? "pin" : "calendar"} bg="rgba(255, 255, 255, 0.7)" ink={soon ? "#a46832" : C.greenText} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: "600" }}>
+        <Text style={[{ fontWeight: "600" }, cancelled && { textDecorationLine: "line-through", color: C.muted }]}>
           {a.title}
-          {a.status === "completed" ? " (done)" : a.status === "cancelled" ? " (cancelled)" : ""}
+          {a.status === "completed" ? " (done)" : ""}
         </Text>
         <Text style={{ marginTop: 2, color: soon ? C.sandInk : "#435b4c" }}>
           {soon ? `${dayOf(a.start_time)} · ` : ""}
@@ -63,6 +71,8 @@ export default function CalendarScreen() {
   });
   const [selected, setSelected] = useState(() => dateKey(new Date()));
 
+  const [tab, setTab] = useState<Tab>("upcoming");
+
   const load = useCallback(async () => {
     if (!pet) return;
     try {
@@ -93,7 +103,8 @@ export default function CalendarScreen() {
   const dayItems = appointmentsOn(items, selected);
   const count = dayItems.filter((a) => a.status !== "cancelled").length;
   const today = dateKey(new Date());
-  const upcoming = upcomingAppointments(items);
+  // Upcoming is soonest first; finished and cancelled visits are newest first.
+  const listed = tab === "upcoming" ? upcomingAppointments(items) : items.filter((a) => a.status === tab).reverse();
   const shift = (n: number) => setCursor(new Date(year, month + n, 1));
 
   return (
@@ -152,9 +163,14 @@ export default function CalendarScreen() {
       ))}
       <Button title="Add appointment" onPress={() => router.push({ pathname: "/appointment", params: { date: selected } })} />
 
-      <Text style={[styles.h2, { marginTop: 24, marginBottom: 12 }]}>Coming up</Text>
-      {upcoming.length === 0 ? <Text style={styles.muted}>No upcoming appointments for {pet.name}.</Text> : null}
-      {upcoming.map((a) => (
+      <Text style={[styles.h2, { marginTop: 24, marginBottom: 12 }]}>Appointments</Text>
+      <ChoiceChips options={TABS} value={tab} onChange={setTab} />
+      {listed.length === 0 ? (
+        <Text style={styles.muted}>
+          No {tab} appointments for {pet.name}.
+        </Text>
+      ) : null}
+      {listed.map((a) => (
         <AppointmentCard key={a.id} a={a} soon />
       ))}
     </ScrollView>
