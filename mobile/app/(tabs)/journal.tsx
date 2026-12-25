@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, View } from "@/components/Themed";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { dateKey, groupByDay } from "@/src/features/care/logic";
-import { addCollection, deleteCollection, deleteMoment, fetchCollections, fetchEntryCounts, fetchMoments, type Collection, type Moment } from "@/src/features/moments/api";
+import { addCollection, deleteCollection, deleteMoment, fetchCollections, fetchEntryCounts, fetchMoments, replacePhoto, type Collection, type Moment } from "@/src/features/moments/api";
 import { Attachments } from "@/src/features/moments/Attachments";
 import { NotePhotos } from "@/src/features/moments/NotePhotos";
 import { CalendarSheet } from "@/src/features/moments/CalendarSheet";
@@ -238,7 +238,7 @@ function Notes({ pet }: { pet: Pet }) {
           ) : null}
         </View>
         <View style={{ flex: 1, gap: 6 }}>
-          <NotePhotos urls={item.urls} label={item.title ?? `Photo of ${pet.name}`} />
+          <NotePhotos urls={item.urls} label={item.title ?? `Photo of ${pet.name}`} onCrop={item.posted_by === session?.user.id ? (i, uri) => replacePhoto(item, i, uri, session.user.id).then(load) : undefined} />
           <Attachments audio={item.audio_path ? { url: item.audioUrl, seconds: item.audio_seconds ?? 0 } : null} song={item.song} link={item.link} />
           {item.title ? <Text style={page.title}>{item.title}</Text> : null}
           {item.caption ? <Text style={page.words}>{item.caption}</Text> : null}

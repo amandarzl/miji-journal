@@ -99,19 +99,22 @@ function RootLayoutNav() {
 
   if (loading || (session && profileLoading)) return null;
 
+  // Where a page goes once signing out has closed it. Without this the router picks the first open page by file name, which is the privacy policy.
+  const signedOut = session ? undefined : "/welcome";
+
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="dark" />
       {/* On iOS 26 and later headers are see-through by default and pages start underneath them, so the title would cover the content. */}
       <Stack screenOptions={{ headerTransparent: false, headerStyle: { backgroundColor: C.screen }, headerShadowVisible: false, headerTitleStyle: { fontFamily: fontFor('600') } }}>
         {/* First-time users: setup is a real page of its own; the Home tabs do not exist until it is finished. */}
-        <Stack.Protected guard={!!session && !onboarded}>
-          <Stack.Screen name="onboarding" options={{ title: "Welcome to miji", headerBackVisible: false, gestureEnabled: false }} />
+        <Stack.Protected guard={!!session && !onboarded} redirectTo={signedOut}>
+          <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={!!session && onboarded}>
+        <Stack.Protected guard={!!session && onboarded} redirectTo={signedOut}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="log" options={{ presentation: "modal", title: "Log care" }} />
-          <Stack.Screen name="settings" options={{ presentation: "modal", title: "Settings" }} />
+          <Stack.Screen name="settings" options={{ title: "Settings", headerBackButtonDisplayMode: "minimal" }} />
           <Stack.Screen name="appointment" options={{ presentation: "modal", title: "Appointment" }} />
           <Stack.Screen name="appointment-details" options={{ presentation: "modal", headerShown: false }} />
           <Stack.Screen name="pet-members" options={{ presentation: "modal", title: "Sharing" }} />
@@ -121,14 +124,18 @@ function RootLayoutNav() {
           <Stack.Screen name="share" options={{ headerShown: false, presentation: "fullScreenModal" }} />
         </Stack.Protected>
         {/* Used both during setup and later from the app. */}
-        <Stack.Protected guard={!!session}>
+        <Stack.Protected guard={!!session} redirectTo={signedOut}>
           <Stack.Screen name="goals" options={{ presentation: "modal", title: "Daily goals" }} />
           <Stack.Screen name="pet-form" options={{ presentation: "modal", title: "Pet" }} />
-          <Stack.Screen name="privacy" options={{ presentation: "modal", title: "Privacy policy" }} />
         </Stack.Protected>
         <Stack.Protected guard={!session}>
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="sign-in" options={{ title: "Sign in", headerShown: false }} />
+          <Stack.Screen name="sign-up" options={{ title: "Sign up", headerShown: false }} />
+          <Stack.Screen name="forgot-password" options={{ title: "Reset password", headerShown: false }} />
         </Stack.Protected>
+        {/* Signed in or not. Last, so it is never the screen the app opens on. */}
+        <Stack.Screen name="privacy" options={{ presentation: "modal", headerShown: false }} />
       </Stack>
     </ThemeProvider>
   );

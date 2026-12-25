@@ -7,7 +7,7 @@ import { Text, View } from "@/components/Themed";
 import { Icon, type IconName } from "@/src/Icon";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { groupByDay } from "@/src/features/care/logic";
-import { addCollection, deleteMoment, fetchCollections, fetchEntries, fetchMoment, updateMoment, type Collection, type Moment } from "@/src/features/moments/api";
+import { addCollection, deleteMoment, fetchCollections, fetchEntries, fetchMoment, replacePhoto, updateMoment, type Collection, type Moment } from "@/src/features/moments/api";
 import { Attachments } from "@/src/features/moments/Attachments";
 import { NotePhotos } from "@/src/features/moments/NotePhotos";
 import { usePets } from "@/src/features/pets/PetProvider";
@@ -156,7 +156,7 @@ export default function Note() {
           )}
         </View>
         <View pointerEvents={selecting ? "none" : "auto"} style={{ flex: 1, gap: 10, paddingBottom: 22 }}>
-          <NotePhotos urls={row.urls} label={title} />
+          <NotePhotos urls={row.urls} label={title} onCrop={row.posted_by === session?.user.id ? (i, uri) => replacePhoto(row, i, uri, session.user.id).then(load) : undefined} />
           <Attachments audio={row.audio_path ? { url: row.audioUrl, seconds: row.audio_seconds ?? 0 } : null} song={row.song} link={row.link} />
           {row.caption ? (
             <Text selectable={!selecting} style={view.words}>

@@ -10,7 +10,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, View } from "@/components/Themed";
 import { Icon, type IconName } from "@/src/Icon";
 import { useAuth } from "@/src/features/auth/AuthProvider";
-import { Attachments, clock } from "@/src/features/moments/Attachments";
+import { Attachments } from "@/src/features/moments/Attachments";
+import { CameraSheet } from "@/src/features/moments/CameraSheet";
+import { Media } from "@/src/features/moments/Media";
+import { Viewer } from "@/src/features/moments/Viewer";
+import { RecordingBar } from "@/src/features/moments/RecordingBar";
 import { fetchMoment, MAX_PHOTOS, saveMoment, searchSongs, type Moment, type NoteAudio, type NotePhoto, type Song } from "@/src/features/moments/api";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { useTimeOf } from "@/src/features/settings/prefs";
@@ -57,8 +61,10 @@ export default function NoteEditor() {
   const [looking, setLooking] = useState(false); // finding the place, or searching songs
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const recording = useAudioRecorderState(recorder);
+  const [camera, setCamera] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null); // the photo shown full screen
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
+  const recording = useAudioRecorderState(recorder, 100);
 
   const from = existing ?? parent;
   const pet = from ? pets.find((p) => p.id === from.pet_id) : current;
@@ -172,7 +178,7 @@ export default function NoteEditor() {
 
   const full = () => {
     if (photos.length < MAX_PHOTOS) return false;
-    setError(`A note holds ${MAX_PHOTOS} photos. Remove one first.`);
+    setError(`A note holds ${MAX_PHOTOS} photos or videos. Remove one first.`);
     return true;
   };
 
@@ -190,15 +196,6 @@ export default function NoteEditor() {
       });
       if (!picked.canceled) addPhotos(picked.assets);
     }, "Could not open your photos.");
-
-  const takePhoto = () =>
-    attempt(async () => {
-      if (full()) return;
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) return setError("The camera is off. Allow it in your phone settings.");
-      const taken = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6 });
-      if (!taken.canceled) addPhotos(taken.assets);
-    }, "Could not open the camera.");
 
   const record = () =>
     attempt(async () => {
@@ -304,8 +301,8 @@ export default function NoteEditor() {
     ]);
   };
 
-  const tool = (icon: IconName, label: string, onPress: () => void, on = false) => (
-    <IconButton icon={icon} label={label} onPress={onPress} ink={on ? C.danger : C.greenText} />
+  const tool = (icon: IconName, label: string, onPress: () => void) => (
+    <IconButton icon={icon} label={label} onPress={onPress} ink={C.greenText} />
   );
 
   const today = new Date().toDateString() === when.toDateString();
@@ -330,10 +327,11 @@ export default function NoteEditor() {
             </Pressable>
           </View>
         </View>
-        <IconButton icon="camera" label="Take a photo" onPress={takePhoto} bg={C.card} />
+        <IconButton icon="camera" label="Open the camera" onPress={() => (recording.isRecording ? stopRecording().then(() => setCamera(true)) : setCamera(true))} bg={C.card} />
       </View>
 
-      <ScrollView style={editor.card} contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <View style={editor.card}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {entry ? null : titling ? (
           <TextInput accessibilityLabel="Title" value={title} onChangeText={changed(setTitle)} maxLength={90} autoFocus={!title} placeholder="title" placeholderTextColor={C.muted} style={editor.title} />
         ) : (
@@ -346,7 +344,7 @@ export default function NoteEditor() {
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {photos.map((photo, i) => (
               <View key={photo.path ?? photo.uri} style={editor.tile}>
-                <Image source={{ uri: photo.uri }} accessibilityLabel={`Photo ${i + 1}`} style={{ width: "100%", height: "100%" }} />
+                <Media url={photo.uri} label={`Photo ${i + 1}`} onOpen={() => setViewing(i)} />
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`} hitSlop={8} onPress={() => changed(setPhotos)(photos.filter((_, n) => n !== i))} style={editor.remove}>
                   <Icon name="close" size={14} color="#ffffff" />
                 </Pressable>
@@ -355,10 +353,9 @@ export default function NoteEditor() {
           </View>
         ) : null}
         <Attachments
-          audio={audio ? { url: audio.uri || null, seconds: audio.seconds } : null}
           song={song}
           link={link}
-          onRemove={(what) => (what === "audio" ? changed(setAudio)(null) : what === "song" ? changed(setSong)(null) : changed(setLink)(""))}
+          onRemove={(what) => (what === "song" ? changed(setSong)(null) : changed(setLink)(""))}
         />
         <TextInput
           accessibilityLabel="Thoughts"
@@ -371,6 +368,12 @@ export default function NoteEditor() {
           style={editor.words}
         />
       </ScrollView>
+      {audio ? (
+        <View style={editor.voice}>
+          <Attachments audio={{ url: audio.uri || null, seconds: audio.seconds }} onRemove={() => changed(setAudio)(null)} />
+        </View>
+      ) : null}
+      </View>
 
       {error && !sheet ? (
         <View style={{ paddingHorizontal: 20 }}>
@@ -378,26 +381,50 @@ export default function NoteEditor() {
         </View>
       ) : null}
       {recording.isRecording ? (
-        <Pressable accessibilityRole="button" onPress={record} style={editor.recording}>
-          <Icon name="stop" size={16} color={C.danger} />
-          <Text style={{ color: C.danger }}>Recording {clock(recording.durationMillis / 1000)} · tap to stop</Text>
-        </Pressable>
+        <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: "transparent" }}>
+          <RecordingBar millis={recording.durationMillis} metering={recording.metering} onStop={record} />
+        </View>
+      ) : (
+        <View style={[editor.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+          {tool("mic", audio ? "Record again" : "Record a voice note", record)}
+          {tool("photos", "Add photos", pickPhotos)}
+          {tool("music", "Add a song", () => open("music"))}
+          {tool("link", "Add a link", () => open("link"))}
+          <View style={{ flex: 1 }} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Save" disabled={busy || empty} onPress={save} style={[editor.save, (busy || empty) && { opacity: 0.4 }]}>
+            {busy ? <ActivityIndicator color={C.card} /> : <Icon name="check" size={26} color={C.card} />}
+          </Pressable>
+        </View>
+      )}
+
+      {viewing !== null && photos[viewing] ? (
+        <Viewer
+          urls={photos.map((p) => p.uri)}
+          index={viewing}
+          onClose={() => setViewing(null)}
+          // A cropped photo is a new file: it is uploaded, and the old one removed, when the note is saved.
+          onCrop={async (i, uri) => changed(setPhotos)(photos.map((p, n) => (n === i ? { uri } : p)))}
+        />
       ) : null}
-      <View style={[editor.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        {tool(recording.isRecording ? "stop" : "mic", recording.isRecording ? "Stop recording" : audio ? "Record again" : "Record a voice note", record, recording.isRecording)}
-        {tool("photos", "Add photos", pickPhotos)}
-        {tool("music", "Add a song", () => open("music"))}
-        {tool("link", "Add a link", () => open("link"))}
-        <View style={{ flex: 1 }} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Save"
-          disabled={busy || empty || recording.isRecording}
-          onPress={save}
-          style={[editor.save, (busy || empty || recording.isRecording) && { opacity: 0.4 }]}>
-          {busy ? <ActivityIndicator color={C.card} /> : <Icon name="check" size={26} color={C.card} />}
-        </Pressable>
-      </View>
+      {camera ? (
+        <CameraSheet
+          subtitle={`${timeOf(when.toISOString())}${location ? ` · ${location.toLowerCase()}` : ""}`}
+          words={text}
+          onWords={changed(setText)}
+          room={MAX_PHOTOS - photos.length}
+          onCapture={(uri) => {
+            setPhotos((now) => [...now, { uri }].slice(0, MAX_PHOTOS));
+            setDirty(true);
+          }}
+          // The picker opens over the camera; closing both at once can hang an iPhone.
+          onPickPhotos={() => pickPhotos().then(() => setCamera(false))}
+          onRecordVoice={() => {
+            setCamera(false);
+            record();
+          }}
+          onClose={() => setCamera(false)}
+        />
+      ) : null}
 
       <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
         <Pressable accessibilityLabel="Close" onPress={() => setSheet(null)} style={editor.shade}>
@@ -468,13 +495,13 @@ export default function NoteEditor() {
 const editor = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   meta: { fontSize: 13, color: C.muted, textDecorationLine: "underline" },
-  card: { flex: 1, marginHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: C.inputLine, backgroundColor: C.journal },
+  card: { flex: 1, marginHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: C.inputLine, backgroundColor: C.journal, overflow: "hidden" },
+  voice: { padding: 8, borderTopWidth: 1, borderTopColor: C.inputLine },
   addTitle: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: C.inputLine },
   title: { fontSize: 20, fontWeight: "600", fontFamily: "DMSans_600SemiBold", color: C.ink, padding: 0 },
   tile: { width: 104, aspectRatio: 3 / 4, borderRadius: 12, overflow: "hidden", backgroundColor: C.pill },
   remove: { position: "absolute", top: 6, right: 6, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0, 0, 0, 0.6)" },
   words: { flex: 1, minHeight: 120, textAlignVertical: "top", padding: 0, fontFamily: "SpaceMono", fontSize: 14, lineHeight: 22, color: C.ink },
-  recording: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44 },
   bar: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingTop: 10 },
   save: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: C.green },
   shade: { flex: 1, backgroundColor: "rgba(36, 55, 47, 0.3)" },

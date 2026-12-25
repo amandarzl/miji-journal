@@ -1,12 +1,16 @@
 // The Journal: notes with an optional title, words and photo, optionally in a collection.
 // Photos live in the private Storage bucket "pet-moments":
 //   pet-moments/<pet id>/<user id>/<unique>.jpg      (database rules: migrations/012 to 016)
+// Videos (.mp4, or .mov from an iPhone) are kept with the photos.
 // Voice notes are .m4a files in the same folders.
 import { supabase } from "@/src/lib/supabase";
 
 const BUCKET = "pet-moments";
 
-export const MAX_PHOTOS = 4;
+export const MAX_PHOTOS = 4; // photos and videos together
+
+/** Works on a stored path, a file on the phone and a signed link. */
+export const isVideo = (uri: string) => /\.(mp4|mov)($|\?)/i.test(uri);
 
 export type Moment = {
   id: string;
@@ -134,8 +138,10 @@ export async function saveMoment(input: {
         continue;
       }
       const body = await (await fetch(photo.uri)).arrayBuffer();
-      const path = `${input.petId}/${input.userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: "image/jpeg" });
+      const ext = isVideo(photo.uri) ? photo.uri.split(".").pop()!.toLowerCase() : "jpg";
+      const path = `${input.petId}/${input.userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const contentType = ext === "mp4" ? "video/mp4" : ext === "mov" ? "video/quicktime" : "image/jpeg";
+      const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType });
       if (error) return fail(error.message);
       uploaded.push(path);
       paths.push(path);
@@ -176,6 +182,24 @@ export async function saveMoment(input: {
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Could not save the note.");
   }
+}
+
+/** Put a cropped copy in place of one photo of a saved note. Only its writer can. */
+export async function replacePhoto(m: Moment, index: number, uri: string, userId: string): Promise<void> {
+  const failed = await saveMoment({
+    existing: m,
+    petId: m.pet_id,
+    userId,
+    photos: pathsOf(m).map((path, i) => (i === index ? { uri } : { path, uri: m.urls[i] ?? "" })),
+    title: m.title ?? "",
+    text: m.caption ?? "",
+    location: m.location ?? "",
+    collectionId: m.collection_id,
+    audio: m.audio_path ? { path: m.audio_path, uri: m.audioUrl ?? "", seconds: m.audio_seconds ?? 0 } : null,
+    song: m.song,
+    link: m.link ?? "",
+  });
+  if (failed) throw new Error(failed);
 }
 
 export async function deleteMoment(moment: Moment): Promise<string | null> {

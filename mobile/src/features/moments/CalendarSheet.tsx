@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, View } from "@/components/Themed";
 import { dateKey } from "@/src/features/care/logic";
-import { fetchMoments, type Moment } from "@/src/features/moments/api";
+import { fetchMoments, isVideo, type Moment } from "@/src/features/moments/api";
 import { C } from "@/src/theme";
 import { ErrorText, IconButton, styles } from "@/src/ui";
 
@@ -38,7 +38,7 @@ export function CalendarSheet({ petId, collectionId, title, onPick, onClose }: P
   const days = new Map<string, string | null>();
   for (const m of moments ?? []) {
     const key = dateKey(new Date(m.created_at));
-    if (!days.get(key)) days.set(key, m.urls[0] ?? null);
+    if (!days.get(key)) days.set(key, m.urls.find((u) => u && !isVideo(u)) ?? null);
   }
 
   const now = new Date();

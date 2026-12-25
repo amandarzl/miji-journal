@@ -8,7 +8,7 @@ import type Svg from "react-native-svg";
 
 import { Text, View } from "@/components/Themed";
 import { Icon, type IconName } from "@/src/Icon";
-import { fetchEntries, fetchMoment, type Moment } from "@/src/features/moments/api";
+import { fetchEntries, fetchMoment, isVideo, type Moment } from "@/src/features/moments/api";
 import { Card, LOOKS, SIZES, STYLES, type CardProps, type Look, type Size } from "@/src/features/share/card";
 import { useTimeOf } from "@/src/features/settings/prefs";
 import { C, SHADOW } from "@/src/theme";
@@ -67,7 +67,7 @@ export default function ShareNote() {
       const wanted = entries?.split(",");
       const chosen = wanted ? rows.filter((r) => wanted.includes(r.id)) : rows;
       if (!chosen.length) throw new Error("Those entries no longer exist.");
-      setAll(chosen.flatMap((m) => m.urls).filter((u): u is string => Boolean(u)));
+      setAll(chosen.flatMap((m) => m.urls).filter((u): u is string => Boolean(u) && !isVideo(u!))); // a picture can’t hold a video
       // Picked entries bring their own words and time; the title and place stay the note's.
       setNote(
         wanted

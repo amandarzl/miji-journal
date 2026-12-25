@@ -11,7 +11,7 @@ import type { Appointment } from "@/src/features/calendar/logic";
 import { useCare } from "@/src/features/care/useCare";
 import { CARE_CATEGORIES, dateKey, duration, goalsMet, streak, totalsForDay, type GoalKey } from "@/src/features/care/logic";
 import { greetingLine, todayTimeline } from "@/src/features/home/logic";
-import { ageLabel } from "@/src/features/pets/logic";
+import { passportSubtitle } from "@/src/features/pets/logic";
 import { usePets } from "@/src/features/pets/PetProvider";
 import { Icon } from "@/src/Icon";
 import { SwitchPetSheet } from "@/src/features/pets/SwitchPetSheet";
@@ -78,7 +78,6 @@ export default function Home() {
   const met = goalsMet(totals, goals);
   const meta = session?.user.user_metadata as { full_name?: string; name?: string } | undefined;
   const timeline = todayTimeline(logs, appointments, now, prefs.weightUnit);
-  const age = ageLabel(pet.date_of_birth);
 
   return (
     <>
@@ -105,7 +104,7 @@ export default function Home() {
               <Pressable accessibilityRole="button" accessibilityLabel={`Open ${pet.name}’s profile`} onPress={() => router.navigate("/pets")} style={[styles.row, { justifyContent: "space-between" }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={home.petName}>{pet.name}</Text>
-                  <Text style={styles.muted}>{[pet.breed ?? pet.species, age].filter(Boolean).join(" · ")}</Text>
+                  <Text style={styles.muted}>{passportSubtitle(pet)}</Text>
                 </View>
                 <View style={home.round}>
                   <Icon name="next" size={20} color={C.muted} />
